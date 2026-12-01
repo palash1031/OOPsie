@@ -1,0 +1,126 @@
+// Incident #142: Messages to Earth are stuck on "Sending…".
+// Cause: a leftover feature flag (station.flags.lowBandwidthComms) switches comms
+// to plain text; the ground station only accepts JSON and answers 415.
+// Principal fix: turn the stale flag off. Editing the 'text' branch in
+// loadConfig also counts as clean.
+import type { PuzzleManifest } from '../../engine/types';
+
+// The station app is plain scripts on window; typed loosely on purpose.
+const station = () => (window as any).station;
+
+export const manifest: PuzzleManifest = {
+  id: 'comms-uplink',
+  number: 142,
+  sev: 'SEV-2',
+  module: 'Comms',
+  title: 'Messages to Earth are stuck on “Sending…”',
+  folder: 'comms-uplink',
+  scripts: ['config.js', 'comms.js', 'telemetry.js', 'ui.js', 'boot.js'],
+  stylesheets: ['station.css'],
+
+  seedStorage: {
+    'station.flags': JSON.stringify({ lowBandwidthComms: true, newDockingUI: false }),
+    'crew.prefs': JSON.stringify({ units: 'metric', alarmVolume: 7 }),
+    'comms.drafts': JSON.stringify([{ to: 'Earth', text: 'Happy birthday, Mom' }]),
+    'ui.theme': 'dark',
+  },
+
+  fixSites: ['storage:station.flags', 'fn:station.loadConfig'],
+  referenceFixSize: 1,
+  reference: {
+    headline: 'The Principal fix was one value',
+    where: 'localStorage › station.flags',
+    diff: [
+      { kind: '-', text: '"lowBandwidthComms": true' },
+      { kind: '+', text: '"lowBandwidthComms": false' },
+    ],
+    explanation:
+      'During the solar flare, Kip switched on lowBandwidthComms to squeeze comms down to plain text, and never switched it off. ' +
+      'Earth only accepts JSON, so every uplink came back 415. Turn the flag off and the outbox, telemetry and retries all recover, ' +
+      'with no code change and nothing else touched.',
+  },
+
+  stationModule: 'comms',
+  failure: 'Uplink lost',
+  page: { reportedBy: 'Mission Control', firstSeen: 'T−00:03:10', crewAffected: 'All six, one very upset' },
+  healed: 'The outbox is moving again.',
+  prTitle: 'fix(comms): get messages to Earth again',
+  reviewOpener: "Uplink's back, so the Commander has stopped yelling.",
+  trail: [
+    { tool: 'Elements', title: 'Symptom', detail: 'Outbox stuck on “Sending…”', sites: [] },
+    { tool: 'Console', title: 'First clue', detail: 'Every retry rejected with a 415', sites: [] },
+    {
+      tool: 'Network',
+      title: 'The request',
+      detail: 'Content-Type: text/plain, body "[object Object]"',
+      sites: ['fn:station.comms.serialize', 'fn:station.comms.buildHeaders', 'fn:station.comms.send', 'fn:station.comms.flush', 'fn:station.telemetry.report'],
+    },
+    {
+      tool: 'Application',
+      title: 'Root cause',
+      detail: 'station.flags still has lowBandwidthComms on, left over from the solar flare',
+      sites: ['storage:station.flags', 'fn:station.loadConfig'],
+      principal: true,
+    },
+  ],
+  duck: {
+    intro: 'Quack. Mission Control is already talking in the Console. The station’s code is in Sources.',
+    healed: 'Quack! Lights are back. Was that the cause, or just the symptom?',
+  },
+
+  symptomPresent() {
+    const messages = document.querySelectorAll<HTMLElement>('#ground-link .msg');
+    if (messages.length < 4) return true;
+    return [...messages].some((message) => message.dataset.msgState !== 'delivered');
+  },
+
+  hiddenTests: [
+    {
+      name: 'Queued messages reached Earth',
+      async run(ctx) {
+        for (const id of ['msg-ruiz-1401', 'msg-osei-1402', 'msg-toll-1403', 'msg-kip-1404']) {
+          if (!(await ctx.groundReceived(id))) return false;
+        }
+        return true;
+      },
+    },
+    {
+      name: 'New messages reach Earth',
+      async run(ctx) {
+        const id = ctx.uid('check');
+        try {
+          await station().comms.send({ id, from: 'Mission Control', text: 'Radio check' });
+        } catch {
+          // the ground station's log decides, not the client
+        }
+        return ctx.groundReceived(id);
+      },
+    },
+    {
+      name: 'Telemetry reaches Earth',
+      async run(ctx) {
+        const id = ctx.uid('telemetry');
+        try {
+          await station().telemetry.report({ id, o2: 20.9, co2: 0.04 });
+        } catch {
+          // the ground station's log decides, not the client
+        }
+        return ctx.groundReceived(id);
+      },
+    },
+  ],
+
+  hints: [
+    'Quack. What is Comms actually sending to Earth?',
+    'Quack. Open the Network panel and look at the request headers on /uplink.',
+    'Quack. Why would the station send plain text? Look at station.config, and where it comes from.',
+  ],
+
+  story: [
+    { afterMs: 1200, who: 'MCC 14:02:11', color: '#6FD3FF', text: "Localhost, this is Mission Control. We've lost your uplink. Do you copy?" },
+    { afterMs: 4800, who: 'CMDR RUIZ 14:02:40', color: '#FF8A8A', text: 'WHY IS EARTH NOT ANSWERING MY MESSAGES', shout: true },
+    { afterMs: 10400, who: 'kip 14:03:05', color: '#C3B1FF', text: 'ok so i might have changed one tiny thing during the solar flare. probably unrelated' },
+  ],
+
+  boot: () => station().boot(),
+};

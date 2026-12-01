@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-e2e*/
+test-results*/
+playwright-report/
+coverage/
+.DS_Store
+*.log
+.env
+.env.*
+.claude/settings.local.json
+
+# Generated from public/station/ by scripts/snapshot.mjs, which runs before
+# dev, build, typecheck and the tests.
+src/puzzles/*/files.json
