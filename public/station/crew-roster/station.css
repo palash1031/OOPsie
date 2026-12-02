@@ -5,7 +5,7 @@
   --mint-deep: #0F6B50;
   --mint-pale: #DDF4EA;
   --ink: #15332B;
-  --muted: #5E7C72;
+  --muted: #587569;
   --line: #CFE7DC;
   display: flex;
   flex-direction: column;
@@ -28,7 +28,7 @@
 #sickbay h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--mint-deep); }
 #sickbay .title p { margin: 0; font-size: 14px; color: var(--muted); }
 #sickbay .muster { margin: 0; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); color: var(--mint-deep); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
-#sickbay .muster[data-muster="rejected"] { background: #FDE3E0; border-color: #F4D3CF; color: #C2413A; }
+#sickbay .muster[data-muster="rejected"] { background: #FDE3E0; border-color: #F4D3CF; color: #A8322C; }
 
 #sickbay .roster,
 #sickbay .appointments { display: flex; flex-direction: column; gap: 10px; }
@@ -46,6 +46,9 @@
 #sickbay .appointment { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 8px 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--line); }
 #sickbay .appointment .at { font: 600 14px 'JetBrains Mono', ui-monospace, monospace; color: var(--mint-deep); }
 #sickbay .appointment .state { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--muted); }
-#sickbay .appointment[data-state="done"] { opacity: 0.6; }
+/* Done appointments step back to the muted colour, still at least 4.5:1. */
+#sickbay .appointment[data-state="done"] { background: #F7FAF9; }
+#sickbay .appointment[data-state="done"] .at,
+#sickbay .appointment[data-state="done"] .what { color: var(--muted); }
 #sickbay .appointment[data-state="acked"] { border-color: var(--mint); background: #EAFBF3; }
 #sickbay .appointment[data-state="acked"] .state { color: var(--mint-deep); }
