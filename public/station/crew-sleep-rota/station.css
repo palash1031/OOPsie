@@ -1,0 +1,50 @@
+/* Sickbay, the Crew & Medical module's screen: mint and white, like a clinic. The border is green while Earth has tonight's rota and the night watch, red when not. */
+#sickbay {
+  --accent: #5EE08F;
+  --mint: #2DBE8C;
+  --mint-deep: #0F6B50;
+  --mint-pale: #DDF4EA;
+  --ink: #15332B;
+  --muted: #5E7C72;
+  --line: #CFE7DC;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #F2FAF6;
+  color: var(--ink);
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#sickbay[data-status="broken"] { --accent: #FF6B6B; }
+#sickbay h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+#sickbay .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#sickbay .label[data-sent="ok"],
+#sickbay .label[data-watch="ok"] { color: var(--mint-deep); }
+#sickbay .label[data-sent="rejected"],
+#sickbay .label[data-watch="rejected"] { color: #C2413A; }
+
+#sickbay .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#sickbay .title { display: flex; align-items: center; gap: 12px; }
+#sickbay .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--mint-pale); fill: var(--mint); }
+#sickbay h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--mint-deep); }
+#sickbay .title p { margin: 0; font-size: 14px; color: var(--muted); }
+#sickbay .tonight { margin: 0; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); color: var(--mint-deep); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#sickbay .rota,
+#sickbay .watch { display: flex; flex-direction: column; gap: 10px; }
+#sickbay .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+/* Six bunks, two to a row, as they are in the crew quarters. */
+#sickbay .bunks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#sickbay .bunk { display: flex; flex-direction: column; padding: 10px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); box-shadow: inset 0 -4px 0 var(--mint-pale); }
+#sickbay .bunk-no { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#sickbay .bunk .who { font-size: 18px; font-weight: 700; }
+#sickbay .bunk[data-crew=""] .who { color: #9AB5AB; font-weight: 400; }
+#sickbay .lights { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--muted); }
+
+#sickbay .watch { padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); }
+#sickbay .awake { margin: 0; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink); }
+#sickbay .awake::before { content: '☾ '; color: var(--mint); }
