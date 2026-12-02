@@ -1,0 +1,65 @@
+/* Sickbay, the Crew & Medical module's screen: mint and white, like a clinic. The border is green while every watched crew member has vitals and the daily report is filed, red when not. */
+#sickbay {
+  --accent: #5EE08F;
+  --mint: #2DBE8C;
+  --mint-deep: #0F6B50;
+  --mint-pale: #DDF4EA;
+  --ink: #15332B;
+  --muted: #5E7C72;
+  --line: #CFE7DC;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #F2FAF6;
+  color: var(--ink);
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#sickbay[data-status="broken"] { --accent: #FF6B6B; }
+#sickbay h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+#sickbay .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+#sickbay .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#sickbay .title { display: flex; align-items: center; gap: 12px; }
+#sickbay .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--mint-pale); fill: var(--mint); }
+#sickbay h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--mint-deep); }
+#sickbay .title p { margin: 0; font-size: 14px; color: var(--muted); }
+#sickbay .watching { margin: 0; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); color: var(--mint-deep); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#sickbay .watchlist { display: flex; flex-direction: column; gap: 10px; }
+#sickbay .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+#sickbay .cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* One crew member per card: who on the left, their latest reading on the right. */
+#sickbay .watch-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'who reading' 'role as-of';
+  align-content: center;
+  align-items: baseline;
+  gap: 2px 16px;
+  min-height: 68px;
+  padding: 12px 18px 12px 22px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  box-shadow: inset 5px 0 0 var(--mint);
+}
+#sickbay .watch-card[data-vitals="pending"] { box-shadow: inset 5px 0 0 #B9CCC4; }
+#sickbay .watch-card[data-vitals="missing"] { box-shadow: inset 5px 0 0 #FF8A8A; background: #FFF7F6; border-color: #F4D3CF; }
+#sickbay .who { grid-area: who; font-size: 18px; font-weight: 700; color: var(--ink); }
+#sickbay .role { grid-area: role; font-size: 13px; color: var(--muted); }
+#sickbay .reading { grid-area: reading; justify-self: end; font: 600 15px 'JetBrains Mono', ui-monospace, monospace; color: var(--mint-deep); white-space: nowrap; }
+#sickbay .watch-card[data-vitals="pending"] .reading { color: var(--muted); font-weight: 400; }
+#sickbay .watch-card[data-vitals="missing"] .reading { color: #C2413A; }
+#sickbay .as-of { grid-area: as-of; justify-self: end; font: 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--muted); }
+#sickbay .cards .empty { padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--line); color: var(--muted); }
+
+#sickbay .report { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); }
+#sickbay .report-line { margin: 0; font-size: 15px; color: var(--muted); }
+#sickbay .report-line[data-report="filed"] { color: var(--mint-deep); font-weight: 600; }
+#sickbay .report-line[data-report="filed"]::before { content: '✓ '; }
+#sickbay .report-line[data-report="rejected"] { color: #C2413A; font-weight: 600; }
