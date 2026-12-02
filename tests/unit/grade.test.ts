@@ -67,4 +67,19 @@ describe('classify', () => {
     expect(classify({ ...base, fixSize: sizeLimit(1) + 1 }).quality).toBe('fixed');
     expect(classify({ ...base, fixSize: sizeLimit(1) }).quality).toBe('clean');
   });
+
+  it('lets a correct fix written another clean way stay Clean: twice the reference, or 6 tokens over it', () => {
+    // A 1-token reference (`>` to `>=`) still leaves room for `!== -1`, `Number(x)` or `JSON.parse(x)`.
+    expect(sizeLimit(1)).toBe(7);
+    expect(sizeLimit(3)).toBe(9);
+    // From 6 tokens up, twice the reference is the bigger allowance.
+    expect(sizeLimit(6)).toBe(12);
+    expect(sizeLimit(10)).toBe(20);
+    const ref1 = { ...base, referenceFixSize: 1 };
+    expect(classify({ ...ref1, fixSize: 5 }).quality).toBe('clean');
+    expect(classify({ ...ref1, fixSize: 8 })).toEqual({
+      quality: 'fixed',
+      reasons: ['Fix is 8 tokens; a Clean fix here is at most 7 (the reference fix is 1)'],
+    });
+  });
 });

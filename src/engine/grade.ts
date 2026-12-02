@@ -50,8 +50,17 @@ export interface ClassifyInput {
   referenceFixSize: number;
 }
 
+/** Tokens a Clean fix may add over the reference fix, however small the reference. */
+export const CLEAN_ALLOWANCE = 6;
+
+/**
+ * The biggest fix that still grades Clean: twice the reference fix, or the reference plus
+ * CLEAN_ALLOWANCE tokens, whichever is bigger. A correct fix written another clean way
+ * (`!== -1` for `>= 0`, `Number(x)` for `+x`, `JSON.parse(...)`) deserves the best grade;
+ * a rewrite of the function doesn't.
+ */
 export function sizeLimit(referenceFixSize: number): number {
-  return Math.max(2, referenceFixSize * 2);
+  return Math.max(referenceFixSize * 2, referenceFixSize + CLEAN_ALLOWANCE);
 }
 
 export function classify(input: ClassifyInput): { quality: Quality; reasons: string[] } {
@@ -63,7 +72,7 @@ export function classify(input: ClassifyInput): { quality: Quality; reasons: str
   if (input.downstream > 0) reasons.push('Patched code downstream instead of fixing the cause');
   if (input.masking > 0) reasons.push('Code that hides errors instead of fixing them');
   if (input.fixSize > sizeLimit(input.referenceFixSize)) {
-    reasons.push('Fix is ' + input.fixSize + ' tokens; the reference fix is ' + input.referenceFixSize);
+    reasons.push('Fix is ' + input.fixSize + ' tokens; a Clean fix here is at most ' + sizeLimit(input.referenceFixSize) + ' (the reference fix is ' + input.referenceFixSize + ')');
   }
   return { quality: reasons.length ? 'fixed' : 'clean', reasons };
 }

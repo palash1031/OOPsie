@@ -116,7 +116,7 @@ Notes:
    - **Data:** localStorage is compared with the seeded state, key by key.
    - **Masking:** new code that hides errors (an empty catch, a hardcoded fallback or return value) is flagged.
 3. **Run hidden checks** against Earth's log, counting only traffic since the deploy, with copies of `fetch` captured before any station code ran. A check can also tap a button the way the crew would (`ctx.tap`), so an overlay that eats the tap fails it.
-4. **Classify:** **Mitigated** if any hidden check fails. **Clean** if every change is at a fix site, nothing hides errors, and the fix is no more than twice the reference fix's size. **Fixed** otherwise.
+4. **Classify:** **Mitigated** if any hidden check fails. **Clean** if every change is at a fix site, nothing hides errors, and the fix is no bigger than twice the reference fix or the reference plus 6 tokens, whichever is more. So a correct fix written another clean way (`!== -1`, `Number(x)`, `JSON.parse(…)`) still grades Clean, but a rewrite doesn't. **Fixed** otherwise.
 5. **Rank:** quality × graded time, where each duck hint adds a minute. One table (`RANK_MATRIX` in `src/engine/grade.ts`) decides it, and the debrief draws the same table:
 
 | | ≤ 2 min | 2–5 min | 5–10 min | 10 min + |

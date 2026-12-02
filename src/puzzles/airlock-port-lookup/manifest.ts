@@ -162,7 +162,7 @@ export const manifest: PuzzleManifest = {
       actions: [{ edit: 'dock.js', find: 'encodeURIComponent(arrival.port)', replace: "encodeURIComponent(arrival.port.replace('\\u041E', 'O'))" }],
       expect: 'fixed',
       sites: ['fn:station.dock.portFor'],
-      reasons: [/downstream/, /^Fix is \d+ tokens/],
+      reasons: [/downstream/],
     },
   },
 };
