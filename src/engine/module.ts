@@ -14,7 +14,7 @@ import { play } from '../ui/sound';
 import { spaceHtml } from '../ui/space';
 import { formatClock } from '../ui/stats';
 import { mountApplication } from './devtools/applicationPanel';
-import type { DevtoolsStore } from './devtools/capture';
+import { isFailed, type DevtoolsStore } from './devtools/capture';
 import { mountConsole, type Panel } from './devtools/consolePanel';
 import { mountElements } from './devtools/elementsPanel';
 import { mountNetwork } from './devtools/networkPanel';
@@ -144,7 +144,7 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
           <section class="devtools" aria-label="DevTools">
             <div class="dt-tabs" role="tablist" aria-label="DevTools panels">
               ${TABS.map(
-                (t) => html`<button type="button" role="tab" class="dt-tab" id="dt-tab-${t.id}" data-tab="${t.id}" aria-controls="dt-panel-${t.id}" aria-selected="false" tabindex="-1">${t.label}${t.id === 'console' ? html`<span class="dt-badge" data-console-badge hidden></span>` : ''}</button>`,
+                (t) => html`<button type="button" role="tab" class="dt-tab" id="dt-tab-${t.id}" data-tab="${t.id}" aria-controls="dt-panel-${t.id}" aria-selected="false" tabindex="-1">${t.label}${t.id === 'console' || t.id === 'network' ? html`<span class="dt-badge" data-${t.id}-badge aria-hidden="true" hidden></span>` : ''}</button>`,
               )}
             </div>
             <div class="dt-panels">
@@ -192,6 +192,7 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
   const deployLayer = $(root, '.deploy-layer');
   const outcomeLayer = $(root, '.outcome-layer');
   const consoleBadge = $(root, '[data-console-badge]');
+  const networkBadge = $(root, '[data-network-badge]');
 
   let healed = false;
   let mounting = true; // until the code that mounted this screen has finished its synchronous setup (see duckSay)
@@ -281,21 +282,34 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
     panelFor(tab)?.show();
     actions.onTab(tab);
   };
-  const updateBadge = () => {
+  // Tab badges for what's broken since the last restart (restored entries are older):
+  // the Console's errors and warnings, and Network's failed requests. Screen readers
+  // hear the count in words, in the tab's name ("Network, 12 failed requests").
+  const countOf = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
+  const setBadge = (badge: HTMLElement, count: number, error: boolean, words: string) => {
+    badge.hidden = count === 0;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.className = 'dt-badge' + (error ? ' error' : '');
+    const tab = badge.closest<HTMLElement>('[data-tab]')!;
+    const label = TABS.find((t) => t.id === tab.dataset.tab)!.label;
+    if (count) tab.setAttribute('aria-label', label + ', ' + words);
+    else tab.removeAttribute('aria-label');
+  };
+  const updateBadges = () => {
     const live = options.store.console.filter((e) => !e.restored);
     const errors = live.filter((e) => e.level === 'error').length;
-    const count = errors + live.filter((e) => e.level === 'warn').length;
-    consoleBadge.hidden = count === 0;
-    consoleBadge.textContent = count > 99 ? '99+' : String(count);
-    consoleBadge.className = 'dt-badge' + (errors ? ' error' : '');
+    const warnings = live.filter((e) => e.level === 'warn').length;
+    const words = [errors ? countOf(errors, 'error') : '', warnings ? countOf(warnings, 'warning') : ''].filter(Boolean).join(', ');
+    setBadge(consoleBadge, errors + warnings, errors > 0, words);
+    const failed = options.store.network.filter((e) => !e.restored && isFailed(e)).length;
+    setBadge(networkBadge, failed, true, countOf(failed, 'failed request'));
   };
   let badgeTimer: ReturnType<typeof setTimeout> | undefined;
-  options.store.subscribe((topic) => {
-    if (topic !== 'console') return;
+  options.store.subscribe(() => {
     clearTimeout(badgeTimer);
-    badgeTimer = setTimeout(updateBadge, 150);
+    badgeTimer = setTimeout(updateBadges, 150);
   });
-  updateBadge();
+  updateBadges();
   // Network keeps its own state while hidden, so it can be linked to from the Console.
   panelFor('network');
   showTab(options.tab);

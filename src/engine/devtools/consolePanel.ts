@@ -1,9 +1,9 @@
 // The in-game Console: the crew's story, the station's warnings and errors
 // (with links to the line in Sources), failed requests (with links to Network),
 // and a prompt that runs code on the station.
-import { $, html } from '../../ui/dom';
+import { $, html, reducedMotion } from '../../ui/dom';
 import { duckSvg } from '../../ui/duck';
-import { icon } from '../../ui/icons';
+import { icon, iconPath } from '../../ui/icons';
 import type { ConsoleEntry, DevtoolsStore } from './capture';
 import { evaluate } from './evaluate';
 import { preview, renderArgs, resultNode } from './inspect';
@@ -33,12 +33,15 @@ export function mountConsole(
           <option value="info">Info and logs</option>
         </select>
       </div>
-      <div class="dt-log" data-log>
-        <div class="dt-banner">
-          <span class="dt-banner-duck" aria-hidden="true">${duckSvg('calm')}</span>
-          <span><span class="dt-banner-title">OOPsie</span><span class="dt-banner-sub">Station Localhost on-call console. Stuck? Type duck() and explain yourself.</span></span>
+      <div class="dt-log-wrap">
+        <button type="button" class="dt-pill dt-jump" data-jump title="Jump to the latest message" hidden>${iconPath('M12 5v14M6 13l6 6 6-6', 14, 2.6)}<span data-jump-text></span></button>
+        <div class="dt-log" data-log>
+          <div class="dt-banner">
+            <span class="dt-banner-duck" aria-hidden="true">${duckSvg('calm')}</span>
+            <span><span class="dt-banner-title">OOPsie</span><span class="dt-banner-sub">Station Localhost on-call console. Stuck? Type duck() and explain yourself.</span></span>
+          </div>
+          <div data-rows></div>
         </div>
-        <div data-rows></div>
       </div>
       <form class="dt-prompt" data-prompt>
         <span class="dt-caret" aria-hidden="true">›</span>
@@ -116,16 +119,43 @@ export function mountConsole(
 
   let visible = false;
   const atBottom = () => log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+  // Scrolled up to read, the log stops following new output (as Chrome's does). A pill
+  // on its lower edge says how much has come in since, and takes you down to it.
+  const jump = $<HTMLButtonElement>(container, '[data-jump]');
+  const jumpText = $(container, '[data-jump-text]');
+  let unseen = 0;
+  const setUnseen = (n: number) => {
+    unseen = n;
+    jump.hidden = n === 0;
+    if (!n) return;
+    const label = (n > 99 ? '99+' : String(n)) + ' new message' + (n === 1 ? '' : 's');
+    jumpText.textContent = label;
+    jump.setAttribute('aria-label', label + ' below. Jump to the latest.');
+  };
+  const toLatest = () => {
+    log.scrollTop = log.scrollHeight;
+    setUnseen(0);
+  };
   const append = (entry: ConsoleEntry) => {
     const stick = atBottom();
-    rows.append(rowFor(entry));
+    const row = rowFor(entry);
+    rows.append(row);
     while (rows.childElementCount > MAX_ROWS) rows.firstElementChild!.remove();
-    if (stick || entry.kind === 'input' || entry.kind === 'result') log.scrollTop = log.scrollHeight;
+    if (stick || entry.kind === 'input' || entry.kind === 'result') toLatest();
+    else if (visible && !row.hidden) setUnseen(unseen + 1);
   };
   const rebuild = () => {
     rows.replaceChildren(...store.console.slice(-MAX_ROWS).map(rowFor));
-    log.scrollTop = log.scrollHeight;
+    toLatest();
   };
+  log.addEventListener('scroll', () => {
+    if (unseen && atBottom()) setUnseen(0);
+  });
+  jump.addEventListener('click', () => {
+    log.scrollTo({ top: log.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    setUnseen(0);
+    input.focus({ preventScroll: true });
+  });
   rebuild();
   store.subscribe((topic, entry) => {
     if (topic !== 'console') return;
@@ -209,7 +239,7 @@ export function mountConsole(
   return {
     show() {
       visible = true;
-      if (atBottom() || visible) log.scrollTop = log.scrollHeight;
+      toLatest();
     },
     hide() {
       visible = false;

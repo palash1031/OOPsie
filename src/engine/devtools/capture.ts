@@ -41,6 +41,9 @@ export interface NetworkEntry {
   restored?: boolean;
 }
 
+/** A request that failed: an HTTP error status, or no response at all. Chrome shows these in red. */
+export const isFailed = (entry: Pick<NetworkEntry, 'status'>): boolean => entry.status >= 400 || entry.status === 0;
+
 export type Topic = 'console' | 'network';
 export type Listener = (topic: Topic, entry: ConsoleEntry | NetworkEntry | null) => void;
 
@@ -116,8 +119,17 @@ export function installCapture(puzzle: string, sessionStartedAt: number): Devtoo
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) || 'null') as Saved | null;
     if (saved && saved.startedAt === sessionStartedAt) {
-      for (const entry of saved.console) consoleEntries.push({ ...entry, args: [], restored: true, id: nextId++ });
-      for (const entry of saved.network) networkEntries.push({ ...entry, restored: true, id: nextId++ });
+      // Restored entries get new ids, so a failed request's Console line is pointed at its new
+      // Network id (or loses its link, if that request has aged out of the saved log).
+      const netIds = new Map<number, number>();
+      for (const entry of saved.network) {
+        const id = nextId++;
+        netIds.set(entry.id, id);
+        networkEntries.push({ ...entry, restored: true, id });
+      }
+      for (const entry of saved.console) {
+        consoleEntries.push({ ...entry, args: [], restored: true, id: nextId++, netId: entry.netId === undefined ? undefined : netIds.get(entry.netId) });
+      }
     }
   } catch {
     // start fresh
@@ -220,13 +232,13 @@ export function installCapture(puzzle: string, sessionStartedAt: number): Devtoo
       networkEntries.push(entry);
       if (networkEntries.length > MAX_NETWORK) networkEntries.splice(0, networkEntries.length - MAX_NETWORK);
       emit('network', entry);
-      if (entry.status >= 400) {
+      if (isFailed(entry)) {
         // What Chrome prints for a failed request.
         store.add({
           kind: 'net',
           level: 'error',
           args: [],
-          text: entry.method + ' ' + entry.url + ' ' + entry.status + ' (' + entry.statusText + ')',
+          text: entry.method + ' ' + entry.url + ' ' + (entry.status ? entry.status + ' (' + entry.statusText + ')' : 'net::ERR_FAILED'),
           source: null,
           netId: entry.id,
         });

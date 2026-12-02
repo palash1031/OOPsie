@@ -45,15 +45,19 @@ The right side of the incident screen is a DevTools panel with the same tabs as 
 | Tab | What it shows | Ships with the PR? |
 |---|---|---|
 | Elements | The module's live DOM. Hover an element to outline it on the page. Read-only for now. | Hand edits never ship (and there are none to make yet). |
-| Console | The crew's story, the station's warnings and errors (with a link to the line in Sources), failed requests (with a link to Network), and a prompt that runs code on the station (`await` works). The log survives station restarts. | No: console changes are gone after the deploy. |
+| Console | The crew's story, the station's warnings and errors (with a link to the line in Sources), failed requests (with a link to Network), and a prompt that runs code on the station (`await` works). The log survives station restarts. Scroll up to read, and a "↓ N new messages" pill takes you back to the latest. | No: console changes are gone after the deploy. |
 | Sources | The station's files and the editor. Lines that differ from the original are marked in the gutter: green for added, blue for modified, a red wedge where lines were deleted. Click a mark, or **Changes** for the whole file, to see the original lines inline with the changed words highlighted, and to revert a change. | Yes, once saved. |
-| Network | Every station request: headers, payload, response. Reported by the ground station (service worker), so nothing on the page is patched to collect it. | Not applicable. |
-| Application | The station's localStorage: view, edit, add, delete, then **Restart station**. | Yes. |
+| Network | Every station request: headers, payload, response. The list fills the panel until you pick a request (× closes the details; ↑/↓ walk the list). Failed requests are red and counted on the tab. When some are out of view, a red pill in the list's corner says how many and jumps to the newest. Reported by the ground station (service worker), so nothing on the page is patched to collect it. | Not applicable. |
+| Application | The station's localStorage: pick a key to view and edit it; add, delete, then **Restart station**. | Yes. |
 
 How it works:
 - **Console:** a tiny hook wraps `console.log/info/warn/error/debug` before any station code runs, and passes every call through. The hook is injected with an inline source map that puts it on Chrome's ignore list (`x_google_ignoreList`), so the browser's own console still points at the station's code, not the hook. Uncaught errors and unhandled rejections are captured too.
 - **Network:** the service worker reports each station request and response to the page with `postMessage`. Its own `/uplink/log` (used by the hidden checks) is left out.
 - The Console and Network logs are kept in sessionStorage across restarts (like "Preserve log"), and cleared for a new round.
+- **Cues:**
+  - Tab badges count what's broken since the last restart: the Console's errors and warnings, and Network's failed requests. Screen readers hear the count in the tab's name.
+  - Network's pill pulses three times for a failure you haven't opened or scrolled to, then holds still. With reduced motion it doesn't pulse.
+  - Cues use generic signals only (failed requests, errors, warnings, new output), never an incident's endpoint or key, so they work for every incident.
 
 ## Under the hood (spoilers)
 
@@ -108,11 +112,11 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
 
 ### Tests
 
-- **Unit** (`tests/unit/`, 65 tests): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats.
-- **Browser** (`tests/e2e/`, 49 scenarios, stable over 3 repeats):
+- **Unit** (`tests/unit/`): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats.
+- **Browser** (`tests/e2e/`, stable over 3 repeats):
   - **Fix paths:** every fix path for #142.
   - **Game flow:** splash to alarm to incident, clicking the module, review and debrief, won't fix and Fired (including old records), an incident in progress, practice runs, the menu and sound setting, and a check that the console stays clean apart from the story and the real clues.
-  - **In-game DevTools:** the Console's story, warnings, source links and prompt; Network's headers, payload and response; the Principal fix done entirely in Application; Elements; the log surviving a restart.
+  - **In-game DevTools:** the Console's story, warnings, source links and prompt; Network's headers, payload and response; the Principal fix done entirely in Application; Elements; the log surviving a restart. The cues: the failed-requests pill (by keyboard, going quiet, behind a filter, reduced motion), the tab badges, the Console's new-messages pill, the Application prompt, and a restored Console line's link to Network.
   - **Editor:** a visible selection, change markers, the inline diff and revert.
   - **Station and sky:** dragging, clicks that still go in, and reduced motion.
   - **Duck:** talking, the heal quack, and the yell.
@@ -152,3 +156,4 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
 5. Keep the console clean apart from the story and the real clues. Players read it.
 6. Make sure a Clean fix exists in the files or stored data. The cause can live in code that's findable by reading, or in runtime state that needs DevTools to see. Mix both across days.
 7. Write the incident's text in the manifest: the page details, the healed line, the reviewer's opener, the trail through DevTools (with the fix sites each step covers), and the Principal fix.
+8. Network's cue only flags failed requests (status 400 or above, or no response). If your evidence is a successful request, make it reachable another way: a Console line that links to it, or a hint's Show me.
