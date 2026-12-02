@@ -43,7 +43,7 @@ station.ui = {
     const interlock = this.root.querySelector('.interlock');
     interlock.dataset.state = dock.hatch;
     interlock.textContent =
-      dock.hatch === 'open' ? 'Equalized · hatch open' : dock.hatch === 'locked' ? 'Not equalized · hatch locked' : 'Interlock checking…';
+      dock.hatch === 'open' ? 'Equalized · open' : dock.hatch === 'locked' ? 'Not equalized · locked' : 'Interlock checking…';
 
     const prep = this.root.querySelector('.prep-status');
     prep.dataset.state = eva.state;

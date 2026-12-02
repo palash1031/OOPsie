@@ -34,7 +34,7 @@
 #dockmaster .bay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 #dockmaster .eva-who { margin: 0; font-size: 14px; color: #A3ADC2; }
 #dockmaster .interlock,
-#dockmaster .prep-status { margin: 0; padding: 8px 12px; border-radius: 10px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#dockmaster .prep-status { margin: auto 0 0; padding: 8px 12px; border-radius: 10px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
 #dockmaster .interlock[data-state="open"],
 #dockmaster .prep-status[data-state="approved"] { background: #0F2A1C; color: #5EE08F; }
 #dockmaster .interlock[data-state="locked"],
