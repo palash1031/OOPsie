@@ -22,7 +22,7 @@ function compact(value: string): string {
   }
 }
 
-export function mountApplication(container: HTMLElement, o: { onRestart(): void }): Panel {
+export function mountApplication(container: HTMLElement, o: { onRestart(): void }): Panel & { select(key: string): void } {
   container.innerHTML = html`
     <div class="dt-app">
       <div class="dt-toolbar">
@@ -160,6 +160,10 @@ export function mountApplication(container: HTMLElement, o: { onRestart(): void 
     },
     hide() {
       clearInterval(timer);
+    },
+    /** Opens a key as clicking its row does, if it's still stored. For the duck's "Show me". */
+    select(key: string) {
+      if (localStorage.getItem(key) !== null) open(key);
     },
   };
 }
