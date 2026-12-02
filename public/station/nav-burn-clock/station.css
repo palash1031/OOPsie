@@ -1,0 +1,62 @@
+/* Helm, the Propulsion & Nav module's screen: an amber HUD on black. The border is green while the next burn is armed, red when it isn't. */
+#helm {
+  --accent: #5EE08F;
+  --amber: #FFB547;
+  --amber-dim: #B07A2A;
+  --amber-deep: #2A1C08;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #0B0A07;
+  color: #F6E7C8;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#helm[data-status="broken"] { --accent: #FF6B6B; }
+#helm .live { display: flex; flex-direction: column; gap: 18px; }
+#helm .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber-dim); }
+
+#helm .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#helm .title { display: flex; align-items: center; gap: 12px; }
+#helm .badge { width: 48px; height: 48px; padding: 6px; box-sizing: border-box; border-radius: 14px; background: var(--amber-deep); fill: none; stroke: var(--amber); stroke-width: 2; }
+#helm .badge .dot { fill: var(--amber); stroke: none; }
+#helm h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--amber); }
+#helm .title p { margin: 0; font-size: 14px; color: #B9A784; }
+#helm .clock { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--amber-deep); color: #D9B97A; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#helm .clock span { color: var(--amber); font-weight: 600; }
+
+#helm .hud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#helm .tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: #12100A; border: 1px solid #2E2414; }
+#helm .value { font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#helm .burn-card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 16px; background: #14110A; border: 1px solid #3A2C14; }
+#helm .burn-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#helm .arm-badge { padding: 3px 12px; border-radius: 999px; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; background: #2A2410; color: var(--amber); }
+#helm .burn-card[data-arm="armed"] .arm-badge { background: #0F2A1C; color: #5EE08F; }
+#helm .burn-card[data-arm="rejected"] .arm-badge { background: #2A0F15; color: #FF8A8A; }
+#helm .burn-line { margin: 0; font: 600 20px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); }
+#helm .burn-name { color: #FFE2A8; }
+#helm .burn-countdown { margin: 0; font: 15px 'JetBrains Mono', ui-monospace, monospace; color: #D9B97A; }
+#helm .burn-card[data-arm="rejected"] .burn-countdown { color: #FF8A8A; }
+#helm .burn-facts { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 6px 0 0; }
+#helm .burn-facts div { display: flex; gap: 8px; align-items: baseline; }
+#helm .burn-facts dt { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber-dim); text-transform: uppercase; }
+#helm .burn-facts dd { margin: 0; font-size: 15px; color: #E9D6AE; }
+#helm .window[data-window="missing"] { color: #FFB0B0; }
+
+#helm .strip { display: flex; flex-direction: column; gap: 8px; }
+#helm .strip-head { display: flex; justify-content: space-between; }
+#helm .strip-track { position: relative; height: 34px; border-radius: 10px; background: repeating-linear-gradient(90deg, #1A150C 0 calc(100% / 24 - 1px), #2E2414 calc(100% / 24 - 1px) calc(100% / 24)); border: 1px solid #2E2414; }
+#helm .strip-now { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--amber); }
+#helm .strip-burn { position: absolute; top: 50%; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: var(--amber); color: #1C1404; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
+#helm .strip-burn.off { background: #FF6B6B; color: #2A0F15; transform: translate(0, -50%); }
+#helm .strip-burn.off[style*="left: 100"] { transform: translate(-100%, -50%); }
+#helm .strip-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--amber-dim); font-size: 13px; }
+
+#helm .checklist h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #E9D6AE; }
+#helm .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+#helm .checklist li { padding: 6px 12px; border-radius: 10px; background: #12100A; border: 1px solid #2E2414; color: #D9C59C; font-size: 14px; }
+#helm .checklist li::before { content: '□ '; color: var(--amber-dim); }
