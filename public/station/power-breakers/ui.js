@@ -38,13 +38,13 @@ station.ui = {
     if (!grid) return head + '<p class="waiting">Reading the grid from Earth…</p>';
 
     const battery = Math.max(0, Math.min(100, grid.battery));
+    // A breaker on one side and the feed it carries on the other, row for row: a name, then its state.
     const breakers = eclipseBreakers.map((id) => {
       const done = power.prepared[id];
       return (
         '<li class="breaker" data-breaker="' + escape(id) + '" data-prepared="' + (done ? 'closed' : 'pending') + '">' +
-          '<span class="breaker-id">' + escape(id) + '</span>' +
-          '<span class="breaker-name">' + escape(names[id] || id) + '</span>' +
-          '<span class="breaker-state">' + (done ? 'closed ✓' : 'checking…') + '</span>' +
+          '<span class="row-name"><span class="breaker-id">' + escape(id) + '</span> ' + escape(names[id] || id) + '</span>' +
+          '<span class="row-state"><span class="pill">' + (done ? 'closed ✓' : 'checking…') + '</span></span>' +
         '</li>'
       );
     }).join('');
@@ -53,9 +53,9 @@ station.ui = {
       const feed = !reading ? 'unknown' : reading.closed ? 'on' : 'off';
       return (
         '<li class="feed" data-breaker="' + escape(id) + '" data-feed="' + feed + '">' +
-          '<span class="feed-name">' + (reading ? escape(reading.feed) + ' feed' : escape(id) + ' feed') + '</span>' +
-          '<span class="feed-state">' + (feed === 'unknown' ? '…' : feed.toUpperCase()) + '</span>' +
-          '<span class="feed-amps">' + (reading ? reading.amps + ' A' : '') + '</span>' +
+          '<span class="row-name">' + escape(reading ? reading.feed : id) + '</span>' +
+          '<span class="row-state"><span class="pill">' + (feed === 'unknown' ? '…' : feed.toUpperCase()) + '</span>' +
+            '<span class="feed-amps">' + (reading ? reading.amps + ' A' : '') + '</span></span>' +
         '</li>'
       );
     }).join('');
@@ -81,15 +81,18 @@ station.ui = {
       '</section>' +
       '<div class="panels">' +
         '<section class="breakers-panel">' +
-          '<div class="panel-head"><h2>Eclipse breakers</h2><span class="label">Gridline</span></div>' +
+          '<div class="panel-head"><h2>Breakers</h2><span class="label">Gridline says</span></div>' +
           '<ul class="breakers">' + breakers + '</ul>' +
-          '<p class="readiness" data-ready="' + power.ready + '"><span>Eclipse readiness</span><strong>' + readiness + '</strong></p>' +
         '</section>' +
         '<section class="feeds-panel">' +
-          '<div class="panel-head"><h2>Feeds</h2><span class="label">Earth’s telemetry</span></div>' +
+          '<div class="panel-head"><h2>Feeds</h2><span class="label">Earth reads</span></div>' +
           '<ul class="feeds">' + feeds + '</ul>' +
         '</section>' +
       '</div>' +
+      '<section class="readiness" data-ready="' + power.ready + '">' +
+        '<p>Eclipse readiness · ' + escape(grid.eclipse.id) + ' at ' + escape(grid.eclipse.starts) + ' UTC</p>' +
+        '<strong>' + readiness + '</strong>' +
+      '</section>' +
       '<section class="checklist">' +
         '<p>Night checklist · <span class="checklist-result">' +
           (checked ? closedCount + ' of ' + allBreakers.length + ' breakers closed ✓' : 'not run tonight') + '</span></p>' +
