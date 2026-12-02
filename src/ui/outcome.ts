@@ -26,6 +26,8 @@ export interface OutcomeHandlers {
 
 export const QUALITY_LABEL: Record<Outcome, string> = { clean: 'Clean', fixed: 'Fixed', mitigated: 'Mitigated', wontfix: "Won't fix" };
 const QUALITY_SQUARES: Record<Outcome, string> = { clean: '■■■', fixed: '■■□', mitigated: '■□□', wontfix: '□□□' };
+// The live game. A shared result ends with it, so whoever sees one can play.
+const GAME_URL = 'https://oopsie-daily.netlify.app';
 const BAND_SHORT = ['≤ 2 min', '2–5 min', '5–10 min', '10 min +'];
 
 const plural = (n: number, word: string, many = word + 's') => n + ' ' + (n === 1 ? word : many);
@@ -291,6 +293,7 @@ export function shareText(ctx: OutcomeContext): string {
     'OOPsie #' + manifest.number + (record.rerun ? ' (rerun)' : '') + '  Station Localhost' + (record.practice ? ' (practice)' : ''),
     manifest.sev + ' ' + manifest.module + '  ' + record.rank + (record.outcome === 'wontfix' ? " (won't fix)" : time),
     'Quality ' + QUALITY_SQUARES[record.outcome] + '  Duck ×' + record.hints,
+    GAME_URL,
   ].join('\n');
 }
 
