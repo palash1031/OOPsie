@@ -1,0 +1,61 @@
+/* Sickbay, the Crew & Medical module's screen: mint and white, like a clinic. The border is green while the flight surgeon has the shift handoff, red when not. */
+#sickbay {
+  --accent: #5EE08F;
+  --mint: #2DBE8C;
+  --mint-deep: #0F6B50;
+  --mint-pale: #DDF4EA;
+  --ink: #15332B;
+  --muted: #587569;
+  --line: #CFE7DC;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #F2FAF6;
+  color: var(--ink);
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#sickbay[data-status="broken"] { --accent: #FF6B6B; }
+#sickbay h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+#sickbay .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+#sickbay .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#sickbay .title { display: flex; align-items: center; gap: 12px; }
+#sickbay .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--mint-pale); fill: var(--mint); }
+#sickbay h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--mint-deep); }
+#sickbay .title p { margin: 0; font-size: 14px; color: var(--muted); }
+/* How many crew made it onto the board, out of everyone Earth sent vitals for. */
+#sickbay .count { margin: 0; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); color: var(--mint-deep); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#sickbay .count[data-count="short"] { background: #FDE3E0; border-color: #F4D3CF; color: #A8322C; }
+
+#sickbay .vitals { display: flex; flex-direction: column; gap: 10px; }
+#sickbay .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+/* The vitals board: one card per crew member, the reading and the button on one line, the note under them. */
+#sickbay .board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#sickbay .crew-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 14px 10px 20px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  box-shadow: inset 5px 0 0 var(--mint);
+}
+#sickbay .crew-card .name { font-size: 17px; font-weight: 700; }
+#sickbay .reading { font: 600 14px 'JetBrains Mono', ui-monospace, monospace; color: var(--mint-deep); white-space: nowrap; }
+#sickbay .ack-btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--mint-deep); color: #FFFFFF; font: 700 13px 'Chakra Petch', system-ui, sans-serif; cursor: pointer; }
+#sickbay .ack-btn:disabled { background: var(--mint-pale); color: var(--mint-deep); cursor: default; }
+#sickbay .note { grid-column: 1 / -1; margin: 2px 0 0; padding: 6px 10px; border-radius: 10px; background: #FFF8E6; color: #6B5A2E; font-size: 14px; }
+#sickbay .note::before { content: 'Note: '; font-weight: 700; }
+
+#sickbay .handoff { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); }
+#sickbay .handoff-line { margin: 0; font-size: 15px; color: var(--muted); }
+#sickbay .handoff-line[data-handoff="sent"] { color: var(--mint-deep); font-weight: 600; }
+#sickbay .handoff-line[data-handoff="sent"]::before { content: '✓ '; }
+#sickbay .handoff-line[data-handoff="rejected"] { color: #C2413A; font-weight: 600; }
