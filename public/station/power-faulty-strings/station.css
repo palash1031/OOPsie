@@ -1,0 +1,55 @@
+/* Gridline, the Power module's screen: yellow-green on slate. The border is green while Earth has confirmed the live strings and the power budget, red when not. */
+#gridline {
+  --accent: #5EE08F;
+  --volt: #C9F04B;
+  --volt-dim: #8FA64A;
+  --volt-deep: #1E270E;
+  --panel: #171E28;
+  --line: #263142;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10151C;
+  color: #E6EBF2;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#gridline[data-status="broken"] { --accent: #FF6B6B; }
+#gridline .live { display: flex; flex-direction: column; gap: 18px; }
+#gridline h2 { margin: 0; font-size: 16px; font-weight: 700; color: #DDE6C4; }
+#gridline .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--volt-dim); }
+
+#gridline .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#gridline .title { display: flex; align-items: center; gap: 12px; }
+#gridline .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--volt-deep); fill: var(--volt); stroke: none; }
+#gridline h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--volt); }
+#gridline .title p { margin: 0; font-size: 14px; color: #A0AABA; }
+#gridline .sky { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--volt-deep); color: var(--volt); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#gridline .sky::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+#gridline .sky[data-sky="eclipse"] { background: #1A1F2C; color: #AEB9FF; }
+#gridline .waiting { margin: 0; color: #A0AABA; }
+
+#gridline .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#gridline .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .value { font: 600 20px 'JetBrains Mono', ui-monospace, monospace; color: var(--volt); white-space: nowrap; }
+#gridline .sub { font-size: 13px; color: #A0AABA; }
+#gridline .tile:not([data-faults="0"])[data-faults] .value { color: #FFB547; }
+#gridline .tile[data-budget="rejected"] .value { color: #FF8A8A; }
+
+#gridline .arrays { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+#gridline .array-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+#gridline .strings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#gridline .string { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px; padding: 7px 10px; border-radius: 12px; background: #111720; border: 1px solid #202A38; font: 13px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
+#gridline .string-id { font-weight: 700; color: var(--volt); }
+#gridline .string-kw { color: #A0AABA; }
+#gridline .string-health { color: #5EE08F; }
+#gridline .string[data-fault="true"] .string-health { color: #FFB547; }
+#gridline .string-bus { justify-self: end; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; background: var(--volt-deep); color: var(--volt); }
+#gridline .string[data-live="false"] { opacity: 0.75; }
+#gridline .string[data-live="false"] .string-bus { background: #1C2430; color: #8C97A8; }
+#gridline .string[data-fault="true"][data-live="true"] { background: #2A0F15; border-color: #FF6B6B; opacity: 1; }
+#gridline .string[data-fault="true"][data-live="true"] .string-bus { background: #FF6B6B; color: #2A0F15; }
