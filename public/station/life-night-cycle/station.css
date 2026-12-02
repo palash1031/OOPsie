@@ -1,0 +1,63 @@
+/* Atmo, the Life Support module's screen: teal gauges and a big O2 dial on deep teal. The border is green once Earth has taken the valve setting and the noise report, red until then. */
+#atmo {
+  --accent: #5EE08F;
+  --teal: #3DDBC4;
+  --teal-dim: #2A9487;
+  --teal-deep: #0C2A29;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #0A1719;
+  color: #E3F4F1;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#atmo[data-status="broken"] { --accent: #FF6B6B; }
+#atmo .live { display: flex; flex-direction: column; gap: 18px; }
+#atmo .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-dim); }
+
+#atmo .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#atmo .title { display: flex; align-items: center; gap: 12px; }
+#atmo .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--teal-deep); fill: none; stroke: var(--teal); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#atmo h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #D6FFF8; }
+#atmo .title p { margin: 0; font-size: 14px; color: #9DB8B3; }
+#atmo .clock { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--teal-deep); color: #8FCFC5; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#atmo .clock span { color: var(--teal); font-weight: 600; }
+
+#atmo .gauges { display: grid; grid-template-columns: minmax(200px, 5fr) 7fr; gap: 14px; align-items: stretch; }
+#atmo .dial { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 12px 14px; border-radius: 18px; background: #0E1F21; border: 1px solid #1C3A3A; }
+#atmo .dial-face { position: relative; width: 100%; max-width: 230px; }
+#atmo .dial-svg { display: block; width: 100%; height: auto; }
+#atmo .dial-track { fill: none; stroke: #173434; stroke-width: 16; stroke-linecap: round; }
+#atmo .dial-fill { fill: none; stroke: var(--teal); stroke-width: 16; stroke-linecap: round; }
+#atmo .dial-tick { stroke: #D6FFF8; stroke-width: 3; stroke-linecap: round; }
+#atmo .dial-read { position: absolute; left: 0; right: 0; top: 64%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
+#atmo .dial-gas { font: 600 16px 'JetBrains Mono', ui-monospace, monospace; color: var(--teal); }
+#atmo .dial-value { font: 600 36px/1.1 'JetBrains Mono', ui-monospace, monospace; color: #D6FFF8; }
+#atmo .dial-state { font: 700 13px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.1em; color: var(--teal); }
+#atmo .dial-state[data-level="low"], #atmo .dial-state[data-level="high"] { color: #FF8A8A; }
+#atmo .dial-target { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #8FCFC5; }
+
+#atmo .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#atmo .tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: #0E1F21; border: 1px solid #1C3A3A; min-width: 0; }
+#atmo .tile.cycle { grid-column: 1 / -1; gap: 6px; }
+#atmo .tile-top { display: flex; justify-content: space-between; gap: 8px; }
+#atmo .value { font: 600 20px 'JetBrains Mono', ui-monospace, monospace; color: var(--teal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#atmo .ack { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #8FCFC5; }
+#atmo [data-status="rejected"] .ack { color: #FF8A8A; }
+
+#atmo .cycle-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#atmo .cycle-text { display: flex; flex-direction: column; min-width: 0; }
+#atmo .cycle-profile { font-size: 14px; color: #9DB8B3; }
+#atmo .cycle-line { font-size: 17px; color: #D6FFF8; }
+#atmo .valve { flex: 0 0 auto; width: 44px; height: 44px; padding: 4px; box-sizing: border-box; border-radius: 12px; background: var(--teal-deep); fill: none; stroke: var(--teal); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#atmo .valve[data-hiss="true"] { background: #2A1C08; stroke: #FFB86B; }
+#atmo .valve .hiss { stroke-width: 1.8; }
+
+#atmo .quiet { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: 16px; background: #0E1F21; border: 1px solid #1C3A3A; }
+#atmo .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#atmo .quiet-line { margin: 0; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: #5EE08F; }
+#atmo .quiet[data-noisy="true"] .quiet-line { color: #FF8A8A; }
