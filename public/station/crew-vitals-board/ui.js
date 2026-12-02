@@ -12,7 +12,7 @@ station.ui = {
           '<svg class="badge" viewBox="0 0 48 48" aria-hidden="true"><path d="M19 9h10v10h10v10H29v10H19V29H9V19h10z"/></svg>' +
           '<div><h1>Sickbay</h1><p>Crew &amp; Medical, Station Localhost</p></div>' +
         '</div>' +
-        '<p class="shift"></p>' +
+        '<p class="count" data-count="pending">Reading the board…</p>' +
       '</header>' +
       '<section class="vitals">' +
         '<div class="section-head"><h2>Vitals board</h2><span class="label">Acknowledge your vitals</span></div>' +
@@ -57,12 +57,14 @@ station.ui = {
     board.innerHTML = crew.map((c) => this.card(c)).join('');
     const shown = board.querySelectorAll('.crew-card').length;
     board.dataset.shown = shown;
+    const count = this.root.querySelector('.count');
+    count.dataset.count = shown < crew.length ? 'short' : 'full';
+    count.textContent = shown + ' of ' + crew.length + ' crew';
     if (shown < crew.length) console.warn('sickbay › rendered ' + shown + ' of ' + crew.length + ' crew cards');
   },
 
   render() {
     const med = station.med;
-    this.root.querySelector('.shift').textContent = 'Handoff ' + station.config.med.shift;
     const line = this.root.querySelector('.handoff-line');
     line.dataset.handoff = !med.handedOff ? 'pending' : med.handedOff.ok ? 'sent' : 'rejected';
     line.textContent = !med.handedOff
