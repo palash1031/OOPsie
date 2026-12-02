@@ -1,0 +1,61 @@
+/* Gridline, the Power module's screen: yellow-green on slate. The border is green while the arrays track the Sun and Earth has the charge plan, red when they don't. */
+#gridline {
+  --accent: #5EE08F;
+  --volt: #C9F04B;
+  --volt-dim: #8FA64A;
+  --volt-deep: #1E270E;
+  --panel: #171E28;
+  --line: #263142;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10151C;
+  color: #E6EBF2;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#gridline[data-status="broken"] { --accent: #FF6B6B; }
+#gridline .live { display: flex; flex-direction: column; gap: 18px; }
+#gridline h2 { margin: 0; font-size: 16px; font-weight: 700; color: #DDE6C4; }
+#gridline .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--volt-dim); }
+
+#gridline .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#gridline .title { display: flex; align-items: center; gap: 12px; }
+#gridline .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--volt-deep); fill: var(--volt); stroke: none; }
+#gridline h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--volt); }
+#gridline .title p { margin: 0; font-size: 14px; color: #A0AABA; }
+#gridline .sky { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--volt-deep); color: var(--volt); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#gridline .sky::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+#gridline .sky[data-sky="eclipse"] { background: #1A1F2C; color: #AEB9FF; }
+#gridline .waiting { margin: 0; color: #A0AABA; }
+
+#gridline .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#gridline .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .value { font: 600 20px 'JetBrains Mono', ui-monospace, monospace; color: var(--volt); white-space: nowrap; }
+#gridline .sub { font-size: 13px; color: #A0AABA; }
+#gridline .tile[data-plan="none"] .value { color: #8C97A8; }
+#gridline .bar { display: block; height: 8px; margin-top: 6px; border-radius: 999px; background: #0C1016; border: 1px solid var(--line); overflow: hidden; }
+#gridline .bar-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7FA32B, var(--volt)); }
+
+#gridline .arrays-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+#gridline .arrays { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#gridline .array { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 14px; border-radius: 12px; background: #111720; border: 1px solid #202A38; }
+#gridline .wing { grid-row: span 2; width: 36px; height: 36px; fill: var(--volt-deep); stroke: var(--volt); stroke-width: 2; stroke-linecap: round; }
+#gridline .array-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gridline .array-kw { font: 600 15px 'JetBrains Mono', ui-monospace, monospace; color: var(--volt); white-space: nowrap; }
+#gridline .array-meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+#gridline .array-angle { font: 13px 'JetBrains Mono', ui-monospace, monospace; color: #A0AABA; white-space: nowrap; }
+#gridline .array-tracked { padding: 1px 10px; border-radius: 999px; font: 600 12px 'JetBrains Mono', ui-monospace, monospace; background: var(--volt-deep); color: var(--volt); white-space: nowrap; }
+#gridline .array[data-tracked="never"] { border-color: #5A2028; }
+#gridline .array[data-tracked="never"] .wing { stroke: #FF8A8A; fill: #2A0F15; }
+#gridline .array[data-tracked="never"] .array-kw { color: #FF8A8A; }
+#gridline .array[data-tracked="never"] .array-tracked { background: #2A0F15; color: #FF8A8A; }
+
+#gridline .panel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 4px; }
+#gridline .track-btn { min-height: 40px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--volt); color: #18200A; font: 700 15px 'Chakra Petch', system-ui, sans-serif; cursor: pointer; }
+#gridline .track-btn:hover { background: #D8F76E; }
+#gridline .track-btn:focus-visible { outline: 2px solid #E6EBF2; outline-offset: 2px; }
