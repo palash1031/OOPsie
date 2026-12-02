@@ -57,9 +57,9 @@ station.ui = {
     const report = this.root.querySelector('.report-line');
     report.dataset.report = !med.report ? 'pending' : med.report.ok ? 'sent' : 'rejected';
     report.textContent = !med.report
-      ? 'Telling Earth who’s in room ' + med.room + '…'
+      ? 'Telling Earth who’s in Room ' + med.room + '…'
       : med.report.ok
-        ? 'Earth knows who’s in room ' + med.room
+        ? 'Earth knows who’s in Room ' + med.room
         : 'Room report turned down by Earth (' + med.report.status + ')';
 
     this.root.dataset.status = med.booking && med.booking.ok && med.report && med.report.ok ? 'ok' : 'broken';

@@ -5,7 +5,7 @@
   --mint-deep: #0F6B50;
   --mint-pale: #DDF4EA;
   --ink: #15332B;
-  --muted: #5E7C72;
+  --muted: #587569;
   --line: #CFE7DC;
   display: flex;
   flex-direction: column;
@@ -39,12 +39,11 @@
 #sickbay .crew-card .name { font-size: 18px; font-weight: 700; }
 #sickbay .crew-card .role { font-size: 13px; color: var(--muted); }
 #sickbay .crew-card.selected { border-color: var(--mint); background: #EAFBF3; }
-#sickbay .crew-card.selected::after { content: '✓ Checkup'; position: absolute; top: 12px; right: 14px; padding: 1px 10px; border-radius: 999px; background: var(--mint); color: #FFFFFF; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; }
+#sickbay .crew-card.selected::after { content: '✓ Checkup'; position: absolute; top: 12px; right: 14px; padding: 1px 10px; border-radius: 999px; background: var(--mint-deep); color: #FFFFFF; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; }
 
 #sickbay .checkup { padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); }
-#sickbay .booking { padding: 2px 12px; border-radius: 999px; background: var(--mint-pale); color: var(--muted); font: 700 13px 'JetBrains Mono', ui-monospace, monospace; }
-#sickbay .booking[data-booking="booked"] { color: var(--mint-deep); }
-#sickbay .booking[data-booking="rejected"] { background: #FDE3E0; color: #C2413A; }
+#sickbay .booking { padding: 2px 12px; border-radius: 999px; background: var(--mint-pale); color: var(--mint-deep); font: 700 13px 'JetBrains Mono', ui-monospace, monospace; }
+#sickbay .booking[data-booking="rejected"] { background: #FDE3E0; color: #A8322C; }
 #sickbay .selected-line { margin: 0; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink); }
 #sickbay .report-line { margin: 0; font-size: 15px; color: var(--muted); }
 #sickbay .report-line[data-report="sent"] { color: var(--mint-deep); font-weight: 600; }
