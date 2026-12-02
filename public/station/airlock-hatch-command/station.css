@@ -1,0 +1,44 @@
+/* Dockmaster, the Airlock & Docking module's screen. Hazard orange on slate. The border is green while the hatch commands and the suit updates go through, red when they don't. */
+#dockmaster {
+  --accent: #5EE08F;
+  --hazard: #FF9B3D;
+  --hazard-deep: #2B1A0C;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10141C;
+  color: #E8ECF4;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#dockmaster[data-status="broken"] { --accent: #FF6B6B; }
+#dockmaster h2 { margin: 0; font-size: 16px; font-weight: 700; color: #F3D9BD; }
+
+#dockmaster .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#dockmaster .title { display: flex; align-items: center; gap: 12px; }
+#dockmaster .badge { width: 48px; height: 48px; padding: 7px; box-sizing: border-box; border-radius: 14px; background: var(--hazard-deep); fill: none; stroke: var(--hazard); stroke-width: 2.2; stroke-linecap: round; }
+#dockmaster h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #FFE3C6; }
+#dockmaster .title p { margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .crew-pill { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--hazard-deep); color: var(--hazard); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+/* The hatches, from Earth's controller, and the last command sent to them. */
+#dockmaster .hatches,
+#dockmaster .suits { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; }
+#dockmaster .hatch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#dockmaster .hatch-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: #10141C; border: 1px solid #2A3448; font: 13px 'JetBrains Mono', ui-monospace, monospace; color: #A3ADC2; }
+#dockmaster .hatch-list b { font-size: 15px; color: #E8ECF4; }
+#dockmaster .hatch-list .hatch-state { color: #5EE08F; }
+#dockmaster .hatch-list li[data-open="true"] { border-color: var(--hazard); }
+#dockmaster .hatch-list li[data-open="true"] .hatch-state { color: var(--hazard); }
+#dockmaster .command { margin: 0; padding: 8px 12px; border-radius: 10px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#dockmaster .command[data-state="done"] { background: #0F2A1C; color: #5EE08F; }
+#dockmaster .command[data-state="refused"] { background: #2A0F15; color: #FF8A8A; }
+
+/* The suits, and whether Earth has their latest status. */
+#dockmaster .suit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font: 14px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#dockmaster .suit-list b { color: #FFE3C6; }
+#dockmaster .suit-state { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #2A0F15; color: #FF8A8A; }
+#dockmaster .suit-state[data-updated="true"] { background: #0F2A1C; color: #5EE08F; }
