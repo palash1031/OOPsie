@@ -2,8 +2,10 @@
 // emulate reduced motion so nothing moves unless the test moves it: no sway, no
 // coasting, and the beacon sits exactly on the failing module.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrlPattern } from './helpers';
 
 async function alarmStation(page: Page) {
+  await pinToday(page); // #142's day, so Comms is the failing module
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#/station');
   await expect(page.locator('#app button.callout.broken')).toContainText('Click to enter', { timeout: 8000 });
@@ -53,7 +55,7 @@ test('clicking the failing module itself still goes in', async ({ page }) => {
   const { x, y } = await moduleCentre(page);
   expect(await onModule(page, x, y)).toBe(true);
   await page.mouse.click(x, y);
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
 });
 
 test('a drag that ends on the module turns the station and doesn’t go in; the next click does', async ({ page }) => {
@@ -71,7 +73,7 @@ test('a drag that ends on the module turns the station and doesn’t go in; the 
   await expect(page).toHaveURL(/#\/station$/);
 
   await page.mouse.click(x, y);
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
 });
 
 test('a drag that starts on the “Click to enter” callout turns the station and doesn’t go in', async ({ page }) => {

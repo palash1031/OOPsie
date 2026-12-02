@@ -4,19 +4,25 @@
 // Principal fix: turn the stale flag off. Editing the 'text' branch in
 // loadConfig also counts as clean.
 import type { PuzzleManifest } from '../../engine/types';
+import { meta } from './meta';
 
 // The station app is plain scripts on window; typed loosely on purpose.
 const station = () => (window as any).station;
 
 export const manifest: PuzzleManifest = {
-  id: 'comms-uplink',
-  number: 142,
-  sev: 'SEV-2',
-  module: 'Comms',
-  title: 'Messages to Earth are stuck on “Sending…”',
+  ...meta,
   folder: 'comms-uplink',
   scripts: ['config.js', 'comms.js', 'telemetry.js', 'ui.js', 'boot.js'],
   stylesheets: ['station.css'],
+  app: {
+    name: 'Ground Link',
+    rootId: 'ground-link',
+    comment:
+      'Station Localhost, Comms module.\n' +
+      "     #ground-link is the station's own app, loaded from /station/comms-uplink/ (with your saved edits).\n" +
+      "     The game itself (clock, code panel, duck) lives in #oopsie's shadow root.",
+  },
+  clues: [{ level: 'warn', text: /^comms › uplink rejected by ground \(415\)/ }],
 
   seedStorage: {
     'station.flags': JSON.stringify({ lowBandwidthComms: true, newDockingUI: false }),
@@ -40,9 +46,6 @@ export const manifest: PuzzleManifest = {
       'with no code change and nothing else touched.',
   },
 
-  stationModule: 'comms',
-  failure: 'Uplink lost',
-  page: { reportedBy: 'Mission Control', firstSeen: 'T−00:03:10', crewAffected: 'All six, one very upset' },
   healed: 'The outbox is moving again.',
   prTitle: 'fix(comms): get messages to Earth again',
   reviewOpener: "Uplink's back, so the Commander has stopped yelling.",
@@ -66,6 +69,10 @@ export const manifest: PuzzleManifest = {
   duck: {
     intro: 'Quack. Mission Control is already talking in the Console. The station’s code is in Sources.',
     healed: 'Quack! Lights are back. Was that the cause, or just the symptom?',
+  },
+
+  booted() {
+    return document.querySelectorAll('#ground-link .msg').length >= 4;
   },
 
   symptomPresent() {
@@ -144,5 +151,40 @@ export const manifest: PuzzleManifest = {
     { afterMs: 10400, who: 'kip 14:03:05', color: '#C3B1FF', text: 'ok so i might have changed one tiny thing during the solar flare. probably unrelated' },
   ],
 
-  boot: () => station().boot(),
+  verify: {
+    reference: {
+      name: 'Turn off the stale flag in localStorage',
+      actions: [{ storage: 'station.flags', json: 'lowBandwidthComms', value: false }],
+      expect: 'clean',
+      sites: ['storage:station.flags'],
+    },
+    clean: [
+      {
+        name: 'Send JSON from the flag branch of loadConfig',
+        actions: [{ edit: 'config.js', find: "config.comms.encoding = 'text';", replace: "config.comms.encoding = 'json';" }],
+        expect: 'clean',
+        sites: ['fn:station.loadConfig'],
+      },
+    ],
+    tempting: {
+      name: 'Patch send() only',
+      actions: [
+        { edit: 'comms.js', find: 'headers: this.buildHeaders(),', replace: "headers: { 'Content-Type': 'application/json' }," },
+        {
+          edit: 'comms.js',
+          find: 'body: this.serialize({ id: message.id, from: message.from, text: message.text }),',
+          replace: 'body: JSON.stringify({ id: message.id, from: message.from, text: message.text }),',
+        },
+      ],
+      expect: 'mitigated',
+      failed: ['Telemetry reaches Earth'],
+    },
+    heavy: {
+      name: 'Clear all of localStorage',
+      actions: [{ clearStorage: true }],
+      expect: 'fixed',
+      // Four keys removed: three of them the crew's, and four tokens where one would do.
+      reasons: [/side effects/, /^Fix is 4 tokens/],
+    },
+  },
 };

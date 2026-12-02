@@ -288,7 +288,7 @@ export function shareText(ctx: OutcomeContext): string {
   const { manifest, record } = ctx;
   const time = record.report ? '  ' + formatDuration(record.report.time.gradedMs) : '';
   return [
-    'OOPsie #' + manifest.number + '  Station Localhost' + (record.practice ? ' (practice)' : ''),
+    'OOPsie #' + manifest.number + (record.rerun ? ' (rerun)' : '') + '  Station Localhost' + (record.practice ? ' (practice)' : ''),
     manifest.sev + ' ' + manifest.module + '  ' + record.rank + (record.outcome === 'wontfix' ? " (won't fix)" : time),
     'Quality ' + QUALITY_SQUARES[record.outcome] + '  Duck ×' + record.hints,
   ].join('\n');
@@ -395,7 +395,7 @@ export function debriefHtml(ctx: OutcomeContext, now: number): Raw {
             <section class="card" aria-labelledby="next-title">
               <h2 id="next-title">Next page in</h2>
               <span class="countdown mono" data-countdown>${formatClock(nextPage - now)}</span>
-              <p class="muted">Mission Control pages the next incident at 09:00 your time. Keep DevTools handy.</p>
+              <p class="muted">Mission Control pages the next incident at midnight, your time. Keep DevTools handy.</p>
             </section>
           </div>
         </div>

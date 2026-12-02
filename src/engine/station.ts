@@ -4,10 +4,62 @@
 // Storage, where the service worker picks them up and serves them at the files'
 // real URLs. So the edited config.js is what the Network panel shows, what
 // Sources shows, and what stack traces point at.
+import { finished, loadSession, saveSession, type Session } from './session';
 import type { PuzzleManifest } from './types';
 
 /** Cache Storage name shared with public/sw.js. */
 const EDITS_CACHE = 'oopsie-edits';
+/** sessionStorage: the incident whose round localStorage holds right now. */
+export const OWNER_KEY = 'oopsie:station-owner';
+
+function dumpStorage(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key !== null) out[key] = localStorage.getItem(key) ?? '';
+  }
+  return out;
+}
+
+function replaceStorage(data: Record<string, string>): void {
+  localStorage.clear();
+  for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
+}
+
+/**
+ * Makes localStorage hold this round's station data, before any station code runs.
+ *
+ * localStorage holds one station at a time, but a tab can have two rounds open,
+ * yesterday's and today's. So when another incident's unfinished round has the
+ * station, its data is put aside in that round's session first, and this round's
+ * own data comes back from its stash. A round that has never had the station is
+ * seeded: cleared, then given the incident's starting data, once per round.
+ */
+export function claimStation(round: Session, seed: Record<string, string>): void {
+  const owner = sessionStorage.getItem(OWNER_KEY);
+  if (owner !== round.puzzle) {
+    if (owner) {
+      const other = loadSession(owner);
+      if (other && !finished(other)) {
+        other.stash = dumpStorage();
+        saveSession(other);
+      }
+    }
+    if (round.stash) {
+      replaceStorage(round.stash);
+      round.seeded = true;
+    } else if (owner) {
+      round.seeded = false; // what's there belongs to another round
+    }
+  }
+  round.stash = null;
+  if (!round.seeded) {
+    replaceStorage(seed);
+    round.seeded = true;
+  }
+  sessionStorage.setItem(OWNER_KEY, round.puzzle);
+  saveSession(round);
+}
 
 export const fileUrl = (manifest: PuzzleManifest, file: string) => '/station/' + manifest.folder + '/' + file;
 

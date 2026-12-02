@@ -1,9 +1,13 @@
 // The in-game DevTools next to the module: Console, Network, Application,
 // Elements and Sources, and how what you do in each one ships (or doesn't).
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 import type { GradeReport } from '../../src/engine/types';
 
-const PAGE = '/play/comms-uplink/';
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
+
+const PAGE = playUrl('comms-uplink');
 
 async function waitReady(page: Page) {
   await page.waitForFunction(() => window.__oopsie?.ready === true);

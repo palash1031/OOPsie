@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: {
     command: `npm run snapshot && npx vite build --mode e2e --outDir ${outDir} --emptyOutDir && npx vite preview --outDir ${outDir} --port ${port} --bypass-lock`,
-    url: `http://localhost:${port}/play/comms-uplink/`,
+    url: `http://localhost:${port}/`,
     reuseExistingServer: false,
     timeout: 120_000,
   },

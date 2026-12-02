@@ -6,8 +6,10 @@
 //   #/debrief/<record id> the debrief for a finished shift
 import '../ui/fonts';
 import themeCss from '../ui/theme.css?inline';
-import { finished, loadSession, startSession, type Session } from '../engine/session';
-import { manifest } from '../puzzles/comms-uplink/manifest';
+import { finished, loadSession, openSessions, startSession, type Session } from '../engine/session';
+import type { IncidentMeta } from '../engine/types';
+import { loadManifest } from '../puzzles/load';
+import { incidentFor, metaFor, playUrl, today as shiftDayToday } from '../puzzles/rotation';
 import { $, html, shadow, wait, type Raw } from '../ui/dom';
 import { duckSvg } from '../ui/duck';
 import { icon } from '../ui/icons';
@@ -16,11 +18,23 @@ import { debriefHtml, reviewHtml, wireOutcome, QUALITY_LABEL } from '../ui/outco
 import { initSound, play } from '../ui/sound';
 import { spaceHtml } from '../ui/space';
 import { createStation, type Station } from '../ui/station3d';
-import { formatClock, loadHistory, nextPageAt, shiftDay, summarize, type ShiftRecord, type StatsSummary } from '../ui/stats';
+import { addDays, formatClock, loadHistory, nextPageAt, summarize, type ShiftRecord, type StatsSummary } from '../ui/stats';
 
-/** Today's incident. There is one so far; with more, this picks by shift day. */
-const INCIDENT = { manifest, url: '/play/comms-uplink/' };
+/**
+ * Today's incident, from the daily rotation (src/puzzles/rotation.ts): its meta
+ * (no answers), and whether it's a rerun. Picked again on every route, so a tab
+ * left open past midnight moves on to the next page.
+ */
+let meta: IncidentMeta;
+let rerun = false;
+const pickToday = (day: string) => {
+  const paged = incidentFor(day);
+  meta = metaFor(paged.id)!;
+  rerun = paged.rerun;
+};
 const ALARM_DELAY_MS = 2600;
+/** "Thu 3 Dec" */
+const dayLabel = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const root = shadow(document.getElementById('app')!, themeCss);
 void initSound();
@@ -36,24 +50,32 @@ function teardown() {
   station = null;
 }
 
-const tabSession = (): Session | null => loadSession(manifest.id);
+const tabSession = (): Session | null => loadSession(meta.id);
 const inProgress = (s: Session | null) => !!s && !finished(s);
+/** Another incident's round, still open in this tab (yesterday's, say). Its day counts once it's finished. */
+const otherOpenRound = (): Session | null => openSessions().find((s) => s.puzzle !== meta.id && !s.practice) ?? null;
+/** A record from this tab's sessions: today's practice runs, or a round just finished. */
+const sessionRecord = (id: string) => {
+  const record = loadSession(id.split(':')[1] ?? '')?.record;
+  return record?.id === id ? record : null;
+};
 
 async function route() {
   teardown();
   const hash = location.hash.replace(/^#\/?/, '');
   const history = await loadHistory();
   const now = Date.now();
-  const today = shiftDay(now);
+  const today = shiftDayToday(now);
+  pickToday(today);
   const summary = summarize(history, today);
   const [view, id] = hash.split('/');
   if ((view === 'review' || view === 'debrief') && id) {
     const wanted = decodeURIComponent(id);
-    const record = history.find((r) => r.id === wanted) ?? (tabSession()?.record?.id === wanted ? tabSession()!.record : null);
+    const record = history.find((r) => r.id === wanted) ?? sessionRecord(wanted);
     if (record) return renderOutcome(view, record, summary);
   }
   if (view === 'station') return renderStation(summary, today);
-  return renderSplash(summary);
+  return renderSplash(summary, today);
 }
 
 window.addEventListener('hashchange', () => void route());
@@ -64,14 +86,21 @@ void route();
 
 // ---------- Splash ----------
 
-function renderSplash(summary: StatsSummary) {
+function renderSplash(summary: StatsSummary, day: string) {
   const session = tabSession();
   const today = summary.today;
   const status = inProgress(session)
-    ? html`<span class="waiting"><span class="dot pulse"></span>Incident #${manifest.number} in progress. The clock is running.</span>`
+    ? html`<span class="waiting"><span class="dot pulse"></span>Incident #${meta.number} in progress. The clock is running.</span>`
     : today
-      ? html`<span class="waiting done${today.rank === 'Fired' ? ' fired' : ''}"><span class="dot"></span>Incident #${manifest.number} ${today.outcome === 'wontfix' ? 'closed as won’t fix, ranked ' + today.rank : 'closed as ' + today.rank}. Next page in&nbsp;<span class="mono" data-countdown></span></span>`
-      : html`<span class="waiting"><span class="dot pulse"></span>Incident #${manifest.number} is waiting</span>`;
+      ? html`<span class="waiting done${today.rank === 'Fired' ? ' fired' : ''}"><span class="dot"></span>Incident #${metaFor(today.incident)?.number ?? meta.number} ${today.outcome === 'wontfix' ? 'closed as won’t fix, ranked ' + today.rank : 'closed as ' + today.rank}. Next page in&nbsp;<span class="mono" data-countdown></span></span>`
+      : html`<span class="waiting"><span class="dot pulse"></span>Incident #${meta.number}${rerun ? ' (a rerun)' : ''} is waiting</span>`;
+  // A round from another day, still open: finishing it counts for the day it was paged.
+  const open = otherOpenRound();
+  const when = open && (open.day === addDays(day, -1) ? 'yesterday' : open.day === day ? 'earlier today' : dayLabel(open.day));
+  const openLine = open
+    ? html`<span class="waiting open-round"><span class="dot pulse"></span>Incident #${metaFor(open.puzzle)?.number ?? '?'} from ${when} is still open.
+        <button type="button" class="btn btn-ghost" data-resume>Back to the incident</button></span>`
+    : '';
   const label = summary.last30.some((m) => m !== 'none')
     ? 'Last 30 shifts: green resolved, orange mitigated, red closed as won’t fix, grey missed'
     : 'Last 30 shifts: none yet';
@@ -86,6 +115,7 @@ function renderSplash(summary: StatsSummary) {
         <p class="howto">Every day something on the station breaks. Debug it in DevTools, then fix the code.</p>
         <button type="button" class="btn btn-primary btn-xl" data-report>Report for duty</button>
         ${status}
+        ${openLine}
       </main>
       <section class="record" aria-label="Your duty record" data-record>
         <div class="record-grid">
@@ -102,6 +132,10 @@ function renderSplash(summary: StatsSummary) {
   const app = $(root, '.app');
   bindMenu(app, [], () => {});
   tickCountdown();
+  root.querySelector('[data-resume]')?.addEventListener('click', () => {
+    play('tap');
+    location.href = playUrl(open!.puzzle);
+  });
   $(root, '[data-report]').addEventListener('click', async () => {
     play('tap');
     $(root, '[data-splash]').classList.add('leaving');
@@ -169,13 +203,13 @@ function renderStation(summary: StatsSummary, today: string) {
     // null: back to an incident already in progress; otherwise start the clock now.
     play('copy');
     if (practice !== null) {
-      const now = Date.now();
-      startSession(manifest.id, now, { day: shiftDay(now), practice });
+      // The round belongs to the day it was paged, even if it's copied after midnight.
+      startSession(meta.id, Date.now(), { day: today, practice, rerun });
     }
     shell.querySelector('.page-panel')?.classList.add('fade-out');
     caption.classList.add('fade-out');
     await station?.zoomIn();
-    location.href = INCIDENT.url;
+    location.href = playUrl(meta.id);
   };
 
   const calm = () => {
@@ -199,17 +233,17 @@ function renderStation(summary: StatsSummary, today: string) {
       <div class="alarm-main">
         <div class="alarm-head">
           <span class="ring-bell">${icon('bell', 27, 2)}</span>
-          <span class="sev-badge">${manifest.sev}</span>
-          <span class="module-tag">${manifest.module}</span>
-          <span class="incident-id">Incident #${manifest.number}</span>
-          ${o.practice ? html`<span class="chip chip-practice">Practice run, not recorded</span>` : ''}
+          <span class="sev-badge">${meta.sev}</span>
+          <span class="module-tag">${meta.module}</span>
+          <span class="incident-id">Incident #${meta.number}</span>
+          ${o.practice ? html`<span class="chip chip-practice">Practice run, not recorded</span>` : rerun ? html`<span class="chip chip-rerun">Rerun</span>` : ''}
         </div>
-        <h1 class="alarm-title">${manifest.title}</h1>
+        <h1 class="alarm-title">${meta.title}</h1>
         <dl class="facts">
           <div><dt>Paged</dt><dd>You, on-call engineer</dd></div>
-          <div><dt>Reported by</dt><dd>${manifest.page.reportedBy}</dd></div>
-          <div><dt>First seen</dt><dd class="mono">${manifest.page.firstSeen}</dd></div>
-          <div><dt>Crew affected</dt><dd>${manifest.page.crewAffected}</dd></div>
+          <div><dt>Reported by</dt><dd>${meta.page.reportedBy}</dd></div>
+          <div><dt>First seen</dt><dd class="mono">${meta.page.firstSeen}</dd></div>
+          <div><dt>Crew affected</dt><dd>${meta.page.crewAffected}</dd></div>
         </dl>
       </div>
       <div class="alarm-side">
@@ -230,7 +264,7 @@ function renderStation(summary: StatsSummary, today: string) {
     setClock('Clock starts when you copy', '00:00:00', 'red', true);
     panel.innerHTML = alarmPanel({ practice, resume: false }).value;
     caption.textContent = 'Or click the failing module to go straight in. The clock starts either way.';
-    mountStation({ broken: manifest.stationModule, failure: manifest.failure, onEnter: () => void go(practice) });
+    mountStation({ broken: meta.stationModule, failure: meta.failure, onEnter: () => void go(practice) });
     $(panel, '[data-copy]').addEventListener('click', () => void go(practice));
     $(panel, '[data-later]').addEventListener('click', () => {
       play('tap');
@@ -243,7 +277,7 @@ function renderStation(summary: StatsSummary, today: string) {
     app.dataset.phase = 'alarm';
     panel.innerHTML = alarmPanel({ practice: s.practice, resume: true }).value;
     caption.textContent = 'You copied this page. The clock is still running.';
-    mountStation({ broken: manifest.stationModule, failure: manifest.failure, onEnter: () => void go(null) });
+    mountStation({ broken: meta.stationModule, failure: meta.failure, onEnter: () => void go(null) });
     $(panel, '[data-copy]').addEventListener('click', () => void go(null));
     $(panel, '[data-later]').addEventListener('click', () => (location.hash = '#/'));
     const tick = () => setClock('Mission elapsed', 'T+' + formatClock(Date.now() - s.startedAt), 'gold');
@@ -261,17 +295,15 @@ function renderStation(summary: StatsSummary, today: string) {
         <span class="status-dot${fixed ? '' : ' pulse'}" style="${fixed ? '' : 'background:#FFA14A'}"></span>
         <div class="panel-copy">
           <h1 class="panel-title">Shift complete</h1>
-          <p class="panel-sub">Incident #${manifest.number} ${verdict}. Next page in <span class="mono" data-countdown></span>.</p>
+          <p class="panel-sub">Incident #${meta.number} ${verdict}. Next page in <span class="mono" data-countdown></span>.</p>
         </div>
         <div class="panel-actions">
           <button type="button" class="btn btn-primary btn-sm" data-debrief>See the debrief</button>
           <button type="button" class="btn btn-ghost" data-practice>Practice run</button>
         </div>
       </div>`.value;
-    caption.textContent = fixed
-      ? 'Comms is back. Every module is green until the next page.'
-      : 'The bug is still in there. Comms will hold, mostly.';
-    mountStation(fixed ? { broken: null, repaired: manifest.stationModule } : { broken: manifest.stationModule, failure: manifest.failure });
+    caption.textContent = fixed ? meta.captions.repaired : meta.captions.mitigated;
+    mountStation(fixed ? { broken: null, repaired: meta.stationModule } : { broken: meta.stationModule, failure: meta.failure });
     const tick = () => {
       const left = formatClock(nextPageAt(Date.now()) - Date.now());
       setClock('Next page in', left, 'gold');
@@ -301,7 +333,10 @@ function renderStation(summary: StatsSummary, today: string) {
 
 // ---------- Review and debrief of a finished shift ----------
 
-function renderOutcome(view: string, record: ShiftRecord, summary: StatsSummary) {
+async function renderOutcome(view: string, record: ShiftRecord, summary: StatsSummary) {
+  // The review and debrief need the full manifest of the incident they show: loaded on demand.
+  const manifest = await loadManifest(record.incident).catch(() => null);
+  if (!manifest) return renderSplash(summary, shiftDayToday());
   const ctx = { manifest, record, summary };
   const content = view === 'review' && record.report ? reviewHtml(ctx) : debriefHtml(ctx, Date.now());
   root.innerHTML = html`<div class="app">${content}</div>`.value;

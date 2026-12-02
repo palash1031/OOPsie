@@ -2,8 +2,12 @@
 // as it shipped (gutter bars, the change inline with the exact words lit up,
 // Revert), plus the same word-level highlights in the PR review.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 
-const PAGE = '/play/comms-uplink/';
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
+
+const PAGE = playUrl('comms-uplink');
 // Tall enough to see all of config.js without scrolling.
 test.use({ viewport: { width: 1440, height: 900 } });
 const BROKEN = "config.comms.encoding = 'text';";

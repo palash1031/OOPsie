@@ -3,10 +3,13 @@
 // Open PR restarts the station from those, so console patches and hand edits
 // to the page heal the symptom (mitigation) but don't survive the deploy.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 import type { GradeReport } from '../../src/engine/types';
 
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
 
-const PAGE = '/play/comms-uplink/';
+const PAGE = playUrl('comms-uplink');
 const FLAGS_OFF = JSON.stringify({ lowBandwidthComms: false, newDockingUI: false });
 
 async function waitReady(page: Page) {

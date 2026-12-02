@@ -1,21 +1,2 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Station Localhost: Comms</title>
-<!-- No favicon request: players read the Network panel and the console, so keep both free of noise. -->
-<link rel="icon" href="data:,">
-<style>
-@view-transition { navigation: auto; }
-html, body { margin: 0; background: #070A12; color-scheme: dark; }
-</style>
-</head>
-<body>
-<!-- Station Localhost, Comms module.
-     #ground-link is the station's own app, loaded from /station/comms-uplink/ (with your saved edits).
-     The game itself (clock, code panel, duck) lives in #oopsie's shadow root. -->
-<div id="oopsie"><main id="ground-link"></main></div>
-<script type="module" src="/src/play/comms-uplink.ts"></script>
-</body>
-</html>
+<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/play/?incident=comms-uplink"><title>Station Localhost</title>
+<script>location.replace('/play/?incident=comms-uplink' + location.hash); /* The old address of #142, kept for one release. */</script>

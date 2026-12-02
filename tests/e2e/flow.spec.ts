@@ -1,8 +1,11 @@
 // The game around the incident: the splash, the station and its alarm, copying
 // the page, closing as won't fix, practice runs, and the duty record.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrlPattern } from './helpers';
 import type { GradeReport } from '../../src/engine/types';
 
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
 
 const FLAGS_OFF = JSON.stringify({ lowBandwidthComms: false, newDockingUI: false });
 
@@ -26,7 +29,7 @@ async function reportForDuty(page: Page): Promise<number> {
   await expect(page.locator('#app .alarm-title')).toHaveText('Messages to Earth are stuck on “Sending…”', { timeout: 8000 });
   const copiedAt = await page.evaluate(() => Date.now());
   await page.locator('#app [data-copy]').click();
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
   await waitReady(page);
   await page.waitForFunction(() => window.station?.comms?.lastStatus === 415);
   return copiedAt;
@@ -61,7 +64,7 @@ test('clicking the failing module on the station also goes in (and works with re
   const enter = page.locator('#app button.callout.broken');
   await expect(enter).toContainText('Click to enter', { timeout: 8000 });
   await enter.click();
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
   await waitReady(page);
 });
 
@@ -132,10 +135,8 @@ test('a won’t fix saved before Fired existed (no rank) reads as Fired', async 
   const id = await page.evaluate(
     () =>
       new Promise<string>((resolve, reject) => {
-        // Today's shift day (it starts at 09:00), as the game stored it before Fired: rank null.
-        const d = new Date();
-        if (d.getHours() < 9) d.setDate(d.getDate() - 1);
-        const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        // Today's shift day (pinned to #142's), as the game stored it before Fired: rank null.
+        const day = sessionStorage.getItem('oopsie:today')!;
         const record = { id: day + ':comms-uplink', day, incident: 'comms-uplink', practice: false, outcome: 'wontfix', rank: null, elapsedMs: 95_000, hints: 1, report: null, at: Date.now() };
         const open = indexedDB.open('oopsie', 1);
         open.onupgradeneeded = () => open.result.createObjectStore('kv');
@@ -173,7 +174,7 @@ test('leaving mid-incident: the station shows it in progress, with the clock sti
   await expect(page.locator('#app [data-clock]')).toHaveText(/^T\+00:00:\d\d$/);
   const startedAt = await page.evaluate(() => JSON.parse(sessionStorage.getItem('oopsie:session:comms-uplink')!).startedAt);
   await page.locator('#app [data-copy]').click();
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
   await waitReady(page);
   expect(await page.evaluate(() => window.__oopsie.session()!.startedAt)).toBe(startedAt);
 });
@@ -185,7 +186,7 @@ test('a practice run after the shift is marked and not recorded', async ({ page 
   await page.locator('#app [data-practice]').click();
   await expect(page.locator('#app .alarm .chip-practice')).toHaveText('Practice run, not recorded');
   await page.locator('#app [data-copy]').click();
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
   await waitReady(page);
   expect(await page.evaluate(() => window.__oopsie.session()!.practice)).toBe(true);
   await expect(page.locator('#oopsie .chip-practice')).toHaveText('Practice');

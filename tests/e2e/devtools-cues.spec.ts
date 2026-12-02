@@ -3,8 +3,12 @@
 // while you're scrolled up, and what to do first in a panel that's waiting for a
 // pick. Nothing here names an endpoint or a key: the cues are generic.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 
-const PAGE = '/play/comms-uplink/';
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
+
+const PAGE = playUrl('comms-uplink');
 
 async function boot(page: Page) {
   await page.goto(PAGE);
