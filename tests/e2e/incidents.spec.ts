@@ -16,7 +16,9 @@ import { applyStorage, editedFiles, isConsoleAction, isStorageAction } from '../
 import type { ClueAllow, FixPath, GradeReport, HintTarget, PuzzleManifest } from '../../src/engine/types';
 import { playUrl } from './helpers';
 
-test.describe.configure({ mode: 'parallel' });
+// Every case runs on its own, so the whole catalogue spreads across workers (--workers 4). Each case restarts the
+// station a few times, and the grader can take ~15 s, so give each one room on a busy machine.
+test.describe.configure({ mode: 'parallel', timeout: 90_000 });
 
 const puzzles = fileURLToPath(new URL('../../src/puzzles/', import.meta.url));
 const stations = fileURLToPath(new URL('../../public/station/', import.meta.url));
@@ -48,7 +50,7 @@ async function openBroken(page: Page, m: PuzzleManifest) {
   await page.waitForFunction(() => window.__oopsie.booted() && window.__oopsie.symptomPresent(), null, { timeout: 8000 });
 }
 
-const waitMitigated = (page: Page) => page.waitForFunction(() => window.__oopsie.mitigated(), null, { timeout: 8000 });
+const waitMitigated = (page: Page) => page.waitForFunction(() => window.__oopsie.mitigated(), null, { timeout: 15_000 });
 
 async function openPR(page: Page): Promise<GradeReport> {
   await restarting(page, () => page.evaluate(() => void window.__oopsie.openPR()));
@@ -98,7 +100,7 @@ async function expectLanded(page: Page, target: HintTarget) {
     const rows = page.locator('#oopsie .dt-net-row', { has: page.locator('.dt-net-name', { hasText: new RegExp('^' + name + '$') }) });
     if ((await rows.count()) > 0) await expect(page.locator('#oopsie .dt-net-row.selected .dt-net-name')).toHaveText(name);
   } else if (target.panel === 'sources') {
-    await expect(page.locator('#oopsie [data-path]')).toHaveText(target.file);
+    await expect(page.locator('#oopsie .toolbar [data-path]')).toHaveText(target.file); // not Elements' tree nodes, which have data-path too
     if (target.fn) await expect(page.locator('#oopsie .cm-activeLine')).toContainText(target.fn.split('.').pop()!);
   } else if (target.panel === 'application' && target.key) {
     await expect(page.locator(`#oopsie .dt-kv tr[data-key="${target.key}"]`)).toHaveClass(/selected/);

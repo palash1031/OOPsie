@@ -20,13 +20,18 @@ const tryGit = (...args) => {
   }
 };
 
+/** The base this branch forked from most recently: origin/rotation while it's unmerged, origin/main after. */
+function pickBase() {
+  let best = null;
+  for (const ref of ['origin/rotation', 'origin/main']) {
+    if (!tryGit('rev-parse', '--verify', '--quiet', ref)) continue;
+    const forked = git('merge-base', ref, 'HEAD');
+    if (!best || tryGit('merge-base', '--is-ancestor', best.forked, forked)) best = { ref, forked };
+  }
+  return best?.ref ?? 'origin/main';
+}
 const flag = process.argv.indexOf('--base');
-const base =
-  flag >= 0
-    ? process.argv[flag + 1]
-    : tryGit('rev-parse', '--verify', '--quiet', 'origin/rotation') && tryGit('merge-base', '--is-ancestor', 'origin/rotation', 'HEAD')
-      ? 'origin/rotation'
-      : 'origin/main';
+const base = flag >= 0 ? process.argv[flag + 1] : pickBase();
 const since = git('merge-base', base, 'HEAD');
 const changes = git('diff', '--cached', '--name-status', '--no-renames', since)
   .split('\n')

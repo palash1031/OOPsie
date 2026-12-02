@@ -167,9 +167,16 @@ describe.each(incidents.map((incident) => [incident.id, incident] as const))('%s
   it('has five hints on the ladder: a nudge, then four with a Show me, Network ones at Earth’s routes', () => {
     expect(manifest.hints).toHaveLength(5);
     expect(manifest.hints[0].show, 'hint 1 is a nudge, with no Show me').toBeUndefined();
+    // Earth's routes, from their keys ('GET /api/cargo/orders/:id'); a :param matches one path segment.
+    const routes = [...ground.matchAll(/['"`](?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (\/[^'"`\s]*)['"`]/g)].map(
+      ([, path]) => new RegExp('^' + path.split('/').map((part) => (part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/') + '$'),
+    );
     for (const hint of manifest.hints.slice(1)) {
       expect(hint.show, hint.text).toBeDefined();
-      if (hint.show?.panel === 'network') expect(ground, `${hint.show.request} is a route in public/ground/${id}.js`).toContain(hint.show.request);
+      if (hint.show?.panel === 'network') {
+        const request = hint.show.request;
+        expect(routes.some((route) => route.test(request)), `${request} is a route in public/ground/${id}.js`).toBe(true);
+      }
     }
   });
 
