@@ -451,8 +451,28 @@ li.fail .step-icon { border: 0; background: #2A0F15; color: #FF8A8A; }
 .dt-btn.primary { background: var(--cyan); border-color: var(--cyan); color: #06202B; }
 .rot45 { transform: rotate(45deg); }
 .dt-empty { padding: 14px 16px; color: var(--muted); font-size: 14px; }
+/* What to do next, where a pane opens once you pick something. */
+.dt-pane-hint, .dt-net-hint { flex: 0 0 auto; padding: 9px 14px; border-top: 1px solid #1B2438; background: #0F1626; color: var(--muted); font-size: 13px; }
+/* A pill pinned to a list's lower-right corner: something worth seeing is out of view, and it
+   takes you there. The corner keeps it off the columns you read first (a request's name and
+   status, a message's text). */
+.dt-pill { position: absolute; z-index: 2; right: 18px; bottom: 10px; max-width: calc(100% - 36px); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 14px 0 10px; border: 1px solid #2F3D5C; border-radius: 999px; background: #1B2438; color: var(--text); font: 600 12.5px var(--body); cursor: pointer; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.dt-pill:hover { border-color: #4D5F85; }
+.dt-pill svg { flex: 0 0 auto; }
+/* The Console's source links live on the right, so its pill sits in the middle, over message text. */
+.dt-jump { left: 0; right: 0; width: max-content; margin: 0 auto; }
+.dt-pill-icon { display: inline-grid; }
+/* Failed requests out of view: red, since they're broken. Solid and pulsing a few times for a
+   failure you haven't seen yet; a quiet tint once you have. */
+.dt-net-alarm { border-color: #7A2A38; background: #2A1218; color: #FFB3B3; }
+.dt-net-alarm:hover { border-color: var(--red); color: #FFD6D6; }
+.dt-net-alarm.fresh { border-color: var(--red); background: var(--red); color: #1C0C13; animation: dt-alarm 1.2s ease-out 3; }
+.dt-net-alarm.fresh:hover { background: #FF8585; }
+@keyframes dt-alarm { 0% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.6), 0 6px 18px rgba(0, 0, 0, 0.45); } 100% { box-shadow: 0 0 0 12px rgba(255, 107, 107, 0), 0 6px 18px rgba(0, 0, 0, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .dt-net-alarm.fresh { animation: none; } }
 
 .dt-console { display: flex; flex-direction: column; min-height: 0; }
+.dt-log-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .dt-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: #0B111E; font: 13px/1.5 var(--mono); scrollbar-width: thin; scrollbar-color: #2A3854 transparent; }
 .dt-banner { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #1A2234; }
 .dt-banner-duck { width: 54px; height: 44px; flex: 0 0 auto; }
@@ -500,14 +520,19 @@ li.fail .step-icon { border: 0; background: #2A0F15; color: #FF8A8A; }
 .dt-seg button + button { border-left: 1px solid #2A3854; }
 .dt-seg button[aria-pressed="true"] { background: #1B2438; color: var(--text); }
 .dt-count { margin-left: auto; font: 12.5px var(--mono); color: var(--muted); }
-.dt-net { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: minmax(120px, 2fr) minmax(160px, 3fr); }
-.dt-net-table { min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid #1B2438; }
+/* The list gets the whole height until a request is picked; then the details open under it. */
+.dt-net { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.dt-net.open { grid-template-rows: minmax(120px, 2fr) minmax(160px, 3fr); }
+.dt-net-list { position: relative; min-height: 0; display: flex; flex-direction: column; }
+.dt-net.open .dt-net-list { border-bottom: 1px solid #1B2438; }
+.dt-net-table { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .dt-net-head, .dt-net-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 58px 82px 64px; gap: 8px; align-items: center; padding: 0 12px; font: 12.5px var(--mono); }
 .dt-net-head { min-height: 30px; color: var(--muted); background: #0F1626; border-bottom: 1px solid #1B2438; font-family: var(--body); font-size: 12.5px; }
-.dt-net-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: #0B111E; }
+.dt-net-rows { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; background: #0B111E; scrollbar-width: thin; scrollbar-color: #2A3854 transparent; }
 .dt-net-row { width: 100%; min-height: 30px; border: 0; border-bottom: 1px solid #141B2B; background: none; color: #D6DCE8; text-align: left; cursor: pointer; }
 .dt-net-row:hover { background: #111A2B; }
 .dt-net-row.selected { background: #1B2438; }
+.dt-net-row:focus-visible { outline-offset: -3px; }
 .dt-net-row.bad { color: #FF9C9C; }
 .dt-net-row.restored { opacity: 0.55; }
 .dt-net-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -516,6 +541,9 @@ li.fail .step-icon { border: 0; background: #2A0F15; color: #FF8A8A; }
 .dt-subtabs button { min-height: 34px; padding: 0 10px; border: 0; background: none; color: #A0A6B2; font: 600 13px var(--body); cursor: pointer; }
 .dt-subtabs button[aria-selected="true"] { color: #F1F3F7; box-shadow: inset 0 -2px 0 var(--cyan); }
 .dt-subtabs-name { margin-left: auto; font-size: 12px; color: var(--muted); }
+.dt-subtabs-list { display: flex; gap: 2px; }
+.dt-subtabs .dt-detail-close { width: 28px; min-height: 28px; margin-right: 4px; padding: 0; display: grid; place-items: center; border-radius: 6px; }
+.dt-subtabs .dt-detail-close:hover { background: #1B2438; color: var(--text); }
 .dt-detail-body { padding: 8px 14px 14px; }
 .dt-detail-body h4 { margin: 10px 0 4px; font: 700 12px var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .dt-headers div { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); gap: 12px; padding: 2px 0; font: 12.5px/1.5 var(--mono); }
@@ -537,6 +565,7 @@ li.fail .step-icon { border: 0; background: #2A0F15; color: #FF8A8A; }
 .dt-kv tr[data-key] { cursor: pointer; }
 .dt-kv tr[data-key]:hover td { background: #111A2B; }
 .dt-kv tr.selected td { background: #1B2438; }
+.dt-kv-editor:not([hidden]) + .dt-pane-hint { display: none; }
 .dt-kv-editor { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-top: 1px solid #1B2438; background: #0F1626; }
 .dt-field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .dt-field input, .dt-field textarea { width: 100%; padding: 6px 10px; border: 1px solid #2A3854; border-radius: 8px; background: #0B111E; color: var(--text); font: 12.5px/1.5 var(--mono); resize: vertical; }

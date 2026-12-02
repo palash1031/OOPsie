@@ -45,6 +45,7 @@ export function mountApplication(container: HTMLElement, o: { onRestart(): void 
           <button type="submit" class="dt-btn primary">Save</button>
         </div>
       </form>
+      <p class="dt-pane-hint" data-pick-hint>Select a key to see and edit its value.</p>
       <div class="dt-restart" data-restart-bar hidden>
         <span>The station reads storage when it boots. Restart it to use your change.</span>
         <button type="button" class="tool-btn save" data-restart>${icon('restart', 16)}<span>Restart station</span></button>
