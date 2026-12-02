@@ -187,7 +187,7 @@ function camera(yawDeg: number, pitchDeg: number) {
   return { rot, proj, at: (p: V3) => proj(rot(p)) };
 }
 
-function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ModuleKey | null): string {
+function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ReadonlySet<ModuleKey>): string {
   const { rot, proj } = cam;
   const shadowTint = [14, 20, 44];
   const drawn: { z: number; svg: string }[] = [];
@@ -219,7 +219,7 @@ function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ModuleKey |
     drawn.push({
       z: c[2],
       svg: '<polygon points="' + pts + '" fill="' + fill + '" stroke="' + fill + '" stroke-width="0.8" stroke-linejoin="round"' +
-        (hot && f.group === hot ? ' data-hot="1"' : '') + '/>',
+        (f.group && hot.has(f.group) ? ' data-hot="' + f.group + '"' : '') + '/>',
     });
   }
   drawn.sort((a, b) => a.z - b.z);
@@ -290,6 +290,12 @@ export interface StationOptions {
   failure?: string;
   /** A module fixed today: shown green with "Repaired". */
   repaired?: ModuleKey | null;
+  /**
+   * Called with a module's key when the player clicks any module (its callout or the
+   * module itself), to show what it is. Every callout becomes a button. With onEnter
+   * also set, the failing module still goes in.
+   */
+  onInspect?: (key: ModuleKey) => void;
   /** Called when the player clicks the failing module (its callout or the module itself). */
   onEnter?: () => void;
   /** Starting angles, degrees: pass a previous station's view() to keep where the player left it. */
@@ -340,7 +346,11 @@ export function createStation(options: StationOptions): Station {
       return html`<button type="button" class="callout broken" style="${pos}" data-key="${m.key}" data-enter>
         ${inner}<span class="callout-enter">Click to enter</span></button>`;
     }
-    return html`<div class="callout${isBroken ? ' broken' : ''}${isRepaired ? ' repaired' : ''}" style="${pos}" data-key="${m.key}">${inner}</div>`;
+    const cls = 'callout' + (isBroken ? ' broken' : '') + (isRepaired ? ' repaired' : '');
+    if (options.onInspect) {
+      return html`<button type="button" class="${cls}" style="${pos}" data-key="${m.key}" data-inspect aria-haspopup="dialog">${inner}</button>`;
+    }
+    return html`<div class="${cls}" style="${pos}" data-key="${m.key}">${inner}</div>`;
   };
 
   const failing = MODULES.find((m) => m.key === broken);
@@ -372,7 +382,8 @@ export function createStation(options: StationOptions): Station {
   const cards = MODULES.map((m) => element.querySelector<HTMLElement>('.callout[data-key="' + m.key + '"]')!);
   const written = cards.map((c) => c.getAttribute('style') || '');
   const lightPoints: [V3, string, string][] = [[[-8.45, 2.1, 0.6], '#FF5A5A', '0s'], [[8.45, 2.1, 0.6], '#3FD98A', '0.8s'], [[0, 0, 7.1], '#FFFFFF', '0.4s']];
-  const hot = options.onEnter ? broken : null;
+  // The modules a click reacts to: every one with onInspect, otherwise just the failing one.
+  const hot = new Set<ModuleKey>(options.onInspect ? MODULES.map((m) => m.key) : options.onEnter && broken ? [broken] : []);
 
   let drawnAt = { yaw, pitch };
   let speed = 0; // deg/ms, smoothed over ~150 ms so a frame without pointer moves doesn't read as stopped
@@ -493,7 +504,16 @@ export function createStation(options: StationOptions): Station {
   let zooming = false;
   let gesture: { id: number; x0: number; y0: number; x: number; y: number; hot: boolean; dragging: boolean; samples: [number, number, number][] } | null = null;
   let swallowClick = false;
-  const isHot = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-hot]');
+  /** The module whose face is under the pointer, if a click on it does something. */
+  const hotKey = (target: EventTarget | null) =>
+    target instanceof Element ? ((target.closest('[data-hot]')?.getAttribute('data-hot') as ModuleKey | undefined) ?? null) : null;
+  const isHot = (target: EventTarget | null) => !!hotKey(target);
+  /** A click on a module, its face or its callout: the failing one goes in (onEnter), any other shows its info. */
+  const clickModule = (key: ModuleKey) => {
+    if (zooming) return;
+    if (key === broken && options.onEnter) options.onEnter();
+    else options.onInspect?.(key);
+  };
 
   element.addEventListener('pointerdown', (event) => {
     if (zooming || event.button !== 0 || !event.isPrimary) return;
@@ -523,8 +543,9 @@ export function createStation(options: StationOptions): Station {
     const g = gesture;
     gesture = null;
     if (!g.dragging) {
-      // A click on the failing module itself (the callout button has its own click handler).
-      if (!cancelled && g.hot && isHot(event.target) && options.onEnter && !zooming) options.onEnter();
+      // A click on a module itself (the callout buttons have their own click handler).
+      const key = hotKey(event.target);
+      if (!cancelled && g.hot && key) clickModule(key);
       return;
     }
     element.classList.remove('dragging');
@@ -556,12 +577,11 @@ export function createStation(options: StationOptions): Station {
     },
     true,
   );
-  if (options.onEnter) {
-    const enter = options.onEnter;
-    element.querySelector('[data-enter]')?.addEventListener('click', () => {
-      if (!zooming) enter();
-    });
-  }
+  // The callout buttons. A click that ends a drag never gets here (it's swallowed above).
+  element.querySelector('.callouts')!.addEventListener('click', (event) => {
+    const card = (event.target as Element).closest<HTMLElement>('button.callout');
+    if (card) clickModule(card.dataset.key as ModuleKey);
+  });
 
   // ----- Keyboard: arrows turn it while it has focus.
   svg.addEventListener('keydown', (event) => {

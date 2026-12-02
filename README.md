@@ -38,6 +38,8 @@ Stuck? **Ask the duck** for a hint. Hints go from a nudge to a near-answer, and 
 
 **Close as won't fix** ends a round unresolved: you're ranked **Fired**, the streak resets, and the debrief still shows the Principal fix. After today's result, **Practice run** replays the incident without recording it.
 
+Once today's PR has shipped (Clean, Fixed or Mitigated), click any module on the station, its hull or its card, for a short read on it: what it does, who looks after it, two numbers, a fun fact and how it's doing today. It stays locked after a won't fix.
+
 ## The in-game DevTools
 
 The right side of the incident screen is a DevTools panel with the same tabs as Chrome's:
@@ -74,7 +76,7 @@ npm run build        # production build in dist/
 |---|---|---|
 | Home page | `index.html`, `src/shell/` | Splash, station, alarm; today's review and debrief. |
 | Incident page | `play/<incident>/`, `src/engine/` | Loads the station, the in-game DevTools (`src/engine/devtools/`), the editor and its inline diff (`editor.ts`, `inlineDiff.ts`), the deploy and grading. |
-| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can drag to turn; the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
+| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can drag to turn; module info (`moduleInfo.ts`, with its copy in `modules.ts`); the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
 | Station app | `public/station/<incident>/` | Plain, unminified scripts and CSS the player reads and fixes. |
 | Snapshot | `scripts/snapshot.mjs` → `src/puzzles/<incident>/files.json` | Build step that copies the original files: the editor's originals and the grader's baseline. It runs before `dev`, `build`, `typecheck` and the tests, and its output isn't committed. |
 | Ground station | `public/sw.js` | A service worker. It plays Earth's API (so there is no backend) and serves the station's files: your saved edit if there is one, otherwise the original. |
@@ -119,6 +121,11 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
   - **In-game DevTools:** the Console's story, warnings, source links and prompt; Network's headers, payload and response; the Principal fix done entirely in Application; Elements; the log surviving a restart. The cues: the failed-requests pill (by keyboard, going quiet, behind a filter, reduced motion), the tab badges, the Console's new-messages pill, the Application prompt, and a restored Console line's link to Network.
   - **Editor:** a visible selection, change markers, the inline diff and revert.
   - **Station and sky:** dragging, clicks that still go in, and reduced motion.
+  - **Module info:**
+    - Locked before the round ends, in a practice run and after a won't fix.
+    - After a shipped PR, every module's card and hull open the right info, and a mitigated module shows its status.
+    - Drags never open it.
+    - The keyboard, Escape and the close button all work.
   - **Duck:** talking, the heal quack and the yell. The hints: all five in order, each Show me landing in the right place (even after an edit moves the code), and long hints fitting at 1440×900 and 1280×800.
 - The browser tests build the app in `e2e` mode (which keeps the `window.__oopsie` test hook) and serve it with `vite preview` on port 5299, so they don't depend on a dev server you have open. Set `E2E_PORT` to use another port. Each port gets its own build folder, so several runs can go side by side.
 

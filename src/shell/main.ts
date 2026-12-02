@@ -15,7 +15,8 @@ import { bindMenu, navHtml } from '../ui/nav';
 import { debriefHtml, reviewHtml, wireOutcome, QUALITY_LABEL } from '../ui/outcome';
 import { initSound, play } from '../ui/sound';
 import { spaceHtml } from '../ui/space';
-import { createStation, type Station } from '../ui/station3d';
+import { createModuleInfo, moduleStatus, type ModuleIncident, type ModuleInfo } from '../ui/moduleInfo';
+import { createStation, type ModuleKey, type Station } from '../ui/station3d';
 import { formatClock, loadHistory, nextPageAt, shiftDay, summarize, type ShiftRecord, type StatsSummary } from '../ui/stats';
 
 /** Today's incident. There is one so far; with more, this picks by shift day. */
@@ -140,7 +141,12 @@ function renderStation(summary: StatsSummary, today: string) {
         <main class="station-main">
           <div class="station-inner">
             <section class="page-panel" aria-live="polite" data-panel></section>
-            <div class="station-wrap" data-station></div>
+            <div class="station-wrap">
+              <div class="station-frame" data-station-frame>
+                <div data-station></div>
+                <div class="module-dock" data-module-dock></div>
+              </div>
+            </div>
             <p class="caption" data-caption></p>
           </div>
         </main>
@@ -271,7 +277,25 @@ function renderStation(summary: StatsSummary, today: string) {
     caption.textContent = fixed
       ? 'Comms is back. Every module is green until the next page.'
       : 'The bug is still in there. Comms will hold, mostly.';
-    mountStation(fixed ? { broken: null, repaired: manifest.stationModule } : { broken: manifest.stationModule, failure: manifest.failure });
+    // Once today's official shift has shipped a PR (Clean, Fixed or Mitigated), any
+    // module can be clicked for its info. Not after a won't fix; a practice run's
+    // result never shows here (today's official record does).
+    const inspect = !record.practice && record.outcome !== 'wontfix';
+    let info: ModuleInfo | null = null;
+    const onInspect = inspect ? (key: ModuleKey) => info?.open(key) : undefined;
+    mountStation(fixed ? { broken: null, repaired: manifest.stationModule, onInspect } : { broken: manifest.stationModule, failure: manifest.failure, onInspect });
+    if (inspect) {
+      caption.insertAdjacentHTML('beforeend', html` <span class="caption-hint" data-caption-hint>Click any module to read up on it.</span>`.value);
+      // Only today's incident so far; with a daily rotation, pass every module's incidents.
+      const incidents: ModuleIncident[] = [{ module: manifest.stationModule, number: manifest.number, day: record.day, outcome: record.outcome }];
+      info = createModuleInfo({
+        dock: $(root, '[data-module-dock]'),
+        scope: $(root, '[data-station-frame]'),
+        card: (key) => station?.element.querySelector<HTMLElement>('.callout[data-key="' + key + '"]') ?? null,
+        status: (key) => moduleStatus(key, incidents, record.day),
+      });
+      onLeave(() => info?.destroy());
+    }
     const tick = () => {
       const left = formatClock(nextPageAt(Date.now()) - Date.now());
       setClock('Next page in', left, 'gold');
@@ -286,6 +310,8 @@ function renderStation(summary: StatsSummary, today: string) {
     });
     $(panel, '[data-practice]').addEventListener('click', () => {
       clearInterval(timer);
+      info?.destroy(); // a practice run is a new round: only the failing module reacts again
+      info = null;
       alarm(true);
     });
   };
