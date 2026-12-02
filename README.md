@@ -76,7 +76,7 @@ npm run build        # production build in dist/
 |---|---|---|
 | Home page | `index.html`, `src/shell/` | Splash, station, alarm; today's review and debrief. |
 | Incident page | `play/<incident>/`, `src/engine/` | Loads the station, the in-game DevTools (`src/engine/devtools/`), the editor and its inline diff (`editor.ts`, `inlineDiff.ts`), the deploy and grading. |
-| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can drag to turn; module info (`moduleInfo.ts`, with its copy in `modules.ts`); the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
+| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can turn any way (drag it, twist near its edge to roll, or use the arrow keys and Q/E; a double-click or Home sets it straight); module info (`moduleInfo.ts`, with its copy in `modules.ts`); the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
 | Station app | `public/station/<incident>/` | Plain, unminified scripts and CSS the player reads and fixes. |
 | Snapshot | `scripts/snapshot.mjs` → `src/puzzles/<incident>/files.json` | Build step that copies the original files: the editor's originals and the grader's baseline. It runs before `dev`, `build`, `typecheck` and the tests, and its output isn't committed. |
 | Ground station | `public/sw.js` | A service worker. It plays Earth's API (so there is no backend) and serves the station's files: your saved edit if there is one, otherwise the original. |
@@ -120,7 +120,11 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
   - **Game flow:** splash to alarm to incident, clicking the module, review and debrief, won't fix and Fired (including old records), an incident in progress, practice runs, the menu and sound setting, and a check that the console stays clean apart from the story and the real clues.
   - **In-game DevTools:** the Console's story, warnings, source links and prompt; Network's headers, payload and response; the Principal fix done entirely in Application; Elements; the log surviving a restart. The cues: the failed-requests pill (by keyboard, going quiet, behind a filter, reduced motion), the tab badges, the Console's new-messages pill, the Application prompt, and a restored Console line's link to Network.
   - **Editor:** a visible selection, change markers, the inline diff and revert.
-  - **Station and sky:** dragging, clicks that still go in, and reduced motion.
+  - **Station and sky:**
+    - dragging, turning it right over and rolling it, with the mouse and the keys;
+    - setting it straight;
+    - clicks that still go in;
+    - reduced motion.
   - **Module info:**
     - Locked before the round ends, in a practice run and after a won't fix.
     - After a shipped PR, every module's card and hull open the right info, and a mitigated module shows its status.

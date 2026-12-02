@@ -2,9 +2,14 @@
 // painter's sort, a slow sway so it reads as 3D, and a health callout per module.
 // The broken module glows red, pulses a beacon, and can be clicked to go in.
 //
-// Drag it (or focus it and use the arrow keys) to turn it: yaw all the way
-// round, pitch within limits. Let go mid-drag and it coasts to a stop, then the
-// sway carries on from there. A press that moves less than DRAG_PX is a click.
+// It turns freely, like a trackball: its orientation is a quaternion, so any
+// pose is reachable, upside down and rolled included. Drag to turn it about the
+// screen axis across the drag; twist round its edge to roll it. Let go mid-drag
+// and it coasts to a stop, then the sway carries on from there. The arrow keys
+// turn it, Q and E roll it, and Home or a double-click eases it back to rest.
+// A press that moves less than DRAG_PX is a click. The light rides with the
+// camera, so whichever side faces you is lit, and the station shrinks to fit
+// when a turn makes it taller or wider than the space between the cards.
 // The callout cards keep to two rows; as the station turns, each module's card
 // slides to the slot that keeps the leader lines short and uncrossed.
 import { html, raw, reducedMotion, wait, type Raw } from './dom';
@@ -39,21 +44,30 @@ const ANCHORS: Record<ModuleKey, V3> = {
 };
 
 const CX = 500, CY = 298, D = 42, F = 44 * D;
-const PITCH_DEG = 26;
-const PITCH_MIN = 6, PITCH_MAX = 50;
+/** At rest it's turned 32° and tipped 26° toward you. */
+const REST_YAW = -32, REST_PITCH = 26;
 const SWAY_DEG = 7;
 const SWAY_PERIOD_MS = 22000;
 /** The sway eases back in over this long after you let go. */
 const SWAY_RAMP_MS = 2500;
-/** Degrees per CSS pixel of drag. */
-const YAW_PER_PX = 0.4, PITCH_PER_PX = 0.22;
+/** Degrees of turn per CSS pixel of drag. */
+const TURN_PER_PX = 0.4;
+/** Twisting: a drag this far from the centre (viewBox units) starts to roll it, and from ROLL_TO it's all roll. */
+const ROLL_FROM = 170, ROLL_TO = 290;
 /** A press that moves further than this is a drag, not a click. */
 const DRAG_PX = 5;
-/** Momentum decay time constants, ms. */
-const COAST_YAW_MS = 420, COAST_PITCH_MS = 240;
+/** Momentum decay time constant, ms. */
+const COAST_MS = 400;
 const MAX_SPIN = 0.9; // deg/ms
-/** Arrow keys: degrees per press. */
-const KEY_YAW = 15, KEY_PITCH = 6;
+/** Keys: degrees per press. */
+const KEY_TURN = 15;
+/** Easing time constants, ms: to where the keys sent it, and back to rest. */
+const EASE_KEY_MS = 120, EASE_HOME_MS = 200;
+/** It shrinks to stay inside this box (viewBox units), clear of the cards, however it's turned... */
+const FIT = { left: 12, right: 988, top: 80, bottom: 480 };
+/** ...at once, so it never runs into them, and grows back over about this long (ms), so a spin doesn't pump it. */
+const GROW_MS = 280;
+const RAD = Math.PI / 180;
 
 const unit = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -68,7 +82,50 @@ const mix = (a: string, b: string, t: number) => {
   return toHex(x.map((v, i) => v + (y[i] - v) * t));
 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** In view space: it rides with the camera, so the side facing you is always lit. */
 const LIGHT = unit([-0.45, 0.8, 0.5]);
+
+// ---------- Orientation ----------
+
+/** A unit quaternion [w, x, y, z]: the turn that takes the station's own axes to the view's (x right, y up, z toward you). */
+export type Quat = [number, number, number, number];
+
+const qmul = (a: Quat, b: Quat): Quat => [
+  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+];
+const qnorm = (q: Quat): Quat => {
+  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+};
+/** The turn by |v| radians about the axis v. */
+const qexp = (v: V3): Quat => {
+  const a = Math.hypot(v[0], v[1], v[2]);
+  const s = a < 1e-9 ? 0.5 : Math.sin(a / 2) / a;
+  return qnorm([Math.cos(a / 2), v[0] * s, v[1] * s, v[2] * s]);
+};
+/** The turn q as axis × angle (radians), the short way round. */
+const qlog = (q: Quat): V3 => {
+  const sign = q[0] < 0 ? -1 : 1; // q and -q are the same turn
+  const s = Math.hypot(q[1], q[2], q[3]);
+  const k = s < 1e-9 ? 2 * sign : (2 * Math.atan2(s, Math.abs(q[0])) * sign) / s;
+  return [q[1] * k, q[2] * k, q[3] * k];
+};
+/** Applies the view-space turn v (axis × angle) to q. */
+const turn = (q: Quat, v: V3): Quat => qnorm(qmul(qexp(v), q));
+/** The view-space turn that takes a to b. */
+const between = (a: Quat, b: Quat): V3 => qlog(qmul(b, [a[0], -a[1], -a[2], -a[3]]));
+const length = (v: V3) => Math.hypot(v[0], v[1], v[2]);
+const scale = (v: V3, s: number): V3 => [v[0] * s, v[1] * s, v[2] * s];
+/** An orientation from yaw-then-pitch angles (degrees): turned about its up axis, then tipped toward you. */
+const fromAngles = (yaw: number, pitch: number): Quat => qmul(qexp([pitch * RAD, 0, 0]), qexp([0, yaw * RAD, 0]));
+const REST = fromAngles(REST_YAW, REST_PITCH);
+const smoothstep = (lo: number, hi: number, v: number) => {
+  const t = clamp((v - lo) / (hi - lo), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 function buildFaces(broken: ModuleKey | null): Face[] {
   const faces: Face[] = [];
@@ -172,19 +229,59 @@ function buildFaces(broken: ModuleKey | null): Face[] {
   return faces;
 }
 
-function camera(yawDeg: number, pitchDeg: number) {
-  const yaw = (yawDeg * Math.PI) / 180, pitch = (pitchDeg * Math.PI) / 180;
-  const cy0 = Math.cos(yaw), sy0 = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const rot = (p: V3): V3 => {
-    const x1 = p[0] * cy0 + p[2] * sy0;
-    const z1 = -p[0] * sy0 + p[2] * cy0;
-    return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp];
-  };
+/** The view of the station turned to q, drawn `zoom` times its full size (see fitZoom). */
+function camera(q: Quat, zoom = 1) {
+  const [w, x, y, z] = q;
+  const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - w * z), m02 = 2 * (x * z + w * y);
+  const m10 = 2 * (x * y + w * z), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - w * x);
+  const m20 = 2 * (x * z - w * y), m21 = 2 * (y * z + w * x), m22 = 1 - 2 * (x * x + y * y);
+  const rot = (p: V3): V3 => [
+    m00 * p[0] + m01 * p[1] + m02 * p[2],
+    m10 * p[0] + m11 * p[1] + m12 * p[2],
+    m20 * p[0] + m21 * p[1] + m22 * p[2],
+  ];
   const proj = (v: V3): [number, number] => {
-    const s = F / (D - v[2]);
+    const s = (F / (D - v[2])) * zoom;
     return [CX + v[0] * s, CY - v[1] * s];
   };
-  return { rot, proj, at: (p: V3) => proj(rot(p)) };
+  /** The station's own up axis, in view space. */
+  const up: V3 = [m01, m11, m21];
+  return { rot, proj, at: (p: V3) => proj(rot(p)), up };
+}
+
+/** The points that stick out furthest in some direction: enough to tell how far the station reaches on screen. */
+function outline(faces: Face[]): V3[] {
+  const all = faces.flatMap((f) => f.pts);
+  const keep = new Set<V3>();
+  const n = 240;
+  for (let i = 0; i < n; i++) {
+    const dy = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - dy * dy), a = i * 2.399963;
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    let best = all[0], far = -Infinity;
+    for (const p of all) {
+      const d = p[0] * dx + p[1] * dy + p[2] * dz;
+      if (d > far) {
+        far = d;
+        best = p;
+      }
+    }
+    keep.add(best);
+  }
+  return [...keep];
+}
+
+/** How much to shrink the station, turned to q, so it stays inside FIT: 1 when it already fits. */
+function fitZoom(q: Quat, pts: V3[]): number {
+  const { at } = camera(q);
+  let zoom = 1;
+  for (const p of pts) {
+    const [x, y] = at(p);
+    if (x < CX) zoom = Math.min(zoom, (CX - FIT.left) / (CX - x));
+    else if (x > CX) zoom = Math.min(zoom, (FIT.right - CX) / (x - CX));
+    if (y < CY) zoom = Math.min(zoom, (CY - FIT.top) / (CY - y));
+    else if (y > CY) zoom = Math.min(zoom, (FIT.bottom - CY) / (y - CY));
+  }
+  return zoom;
 }
 
 function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ReadonlySet<ModuleKey>): string {
@@ -298,7 +395,9 @@ export interface StationOptions {
   onInspect?: (key: ModuleKey) => void;
   /** Called when the player clicks the failing module (its callout or the module itself). */
   onEnter?: () => void;
-  /** Starting angles, degrees: pass a previous station's view() to keep where the player left it. */
+  /** Starting orientation: pass a previous station's view() to keep where the player left it. */
+  orientation?: Quat;
+  /** Or starting angles, degrees: turned by yaw, then tipped toward you by pitch. Ignored when orientation is given. */
   yaw?: number;
   pitch?: number;
 }
@@ -307,26 +406,33 @@ export interface Station {
   element: HTMLElement;
   /** Flies the camera into the failing module, for the transition into it. */
   zoomIn(): Promise<void>;
-  /** The current angles, to carry over to a station that replaces this one. */
-  view(): { yaw: number; pitch: number };
+  /** The current orientation, to carry over to a station that replaces this one. */
+  view(): { orientation: Quat };
   destroy(): void;
 }
 
 type Mode = 'sway' | 'drag' | 'coast' | 'ease' | 'still';
 
+/** Worked out once: every station has the same shape (only the colours change). */
+let outlinePts: V3[] | null = null;
+
 export function createStation(options: StationOptions): Station {
   const broken = options.broken;
   const faces = buildFaces(broken);
   const still = reducedMotion();
-  let yaw = options.yaw ?? -32;
-  let pitch = clamp(options.pitch ?? PITCH_DEG, PITCH_MIN, PITCH_MAX);
+  const carried = options.orientation !== undefined || options.yaw !== undefined || options.pitch !== undefined;
+  let q: Quat = options.orientation
+    ? qnorm(options.orientation)
+    : carried ? fromAngles(options.yaw ?? REST_YAW, options.pitch ?? REST_PITCH) : REST;
+  const pts = (outlinePts ??= outline(faces));
+  let zoom = fitZoom(q, pts);
 
   // ----- Callout layout: each module gets the slot that keeps the leaders short.
   const anchorsAt = (cam: ReturnType<typeof camera>) => MODULES.map((m) => cam.at(ANCHORS[m.key]));
   const costs = (anchors: [number, number][]) =>
     anchors.map((a) => SLOTS.map((s) => Math.hypot(a[0] - s.sx, a[1] - elbowOf(s.row))));
   const total = (cost: number[][], slots: number[]) => slots.reduce((sum, s, i) => sum + cost[i][s], 0);
-  let slotOf = assignment(costs(anchorsAt(camera(yaw, pitch))));
+  let slotOf = assignment(costs(anchorsAt(camera(q, zoom))));
   // Where each card is drawn right now (it slides toward its slot).
   const shown = slotOf.map((s) => ({ sx: SLOTS[s].sx, row: SLOTS[s].row }));
 
@@ -356,7 +462,7 @@ export function createStation(options: StationOptions): Station {
   const failing = MODULES.find((m) => m.key === broken);
   const label = (failing
     ? 'Station Localhost in orbit. ' + failing.name + ' is failing.'
-    : 'Station Localhost in orbit. All 8 modules nominal.') + ' Drag it, or use the arrow keys, to turn it.';
+    : 'Station Localhost in orbit. All 8 modules nominal.') + ' Drag it, or use the arrow keys, to turn it; Q and E roll it; Home or a double-click sets it straight.';
 
   const element = document.createElement('div');
   element.className = 'station';
@@ -385,14 +491,16 @@ export function createStation(options: StationOptions): Station {
   // The modules a click reacts to: every one with onInspect, otherwise just the failing one.
   const hot = new Set<ModuleKey>(options.onInspect ? MODULES.map((m) => m.key) : options.onEnter && broken ? [broken] : []);
 
-  let drawnAt = { yaw, pitch };
+  let drawnAt = q;
   let speed = 0; // deg/ms, smoothed over ~150 ms so a frame without pointer moves doesn't read as stopped
-  /** Draws the station at the current angles; `dt` (ms) moves the cards toward their slots (0 snaps them). */
+  /** Draws the station at the current orientation; `dt` (ms) moves the cards toward their slots (0 snaps them). */
   const draw = (dt: number) => {
-    if (dt > 0) speed += ((Math.abs(yaw - drawnAt.yaw) + Math.abs(pitch - drawnAt.pitch)) / dt - speed) * (1 - Math.exp(-dt / 150));
+    if (dt > 0) speed += (length(between(drawnAt, q)) / RAD / dt - speed) * (1 - Math.exp(-dt / 150));
     else speed = 0;
-    drawnAt = { yaw, pitch };
-    const cam = camera(yaw, pitch);
+    drawnAt = q;
+    const fit = fitZoom(q, pts);
+    zoom = dt > 0 && fit > zoom ? zoom + (fit - zoom) * (1 - Math.exp(-dt / GROW_MS)) : fit;
+    const cam = camera(q, zoom);
     hull.innerHTML = hullSvg(faces, cam, hot);
     lights.innerHTML = lightPoints
       .map(([p, color, delay]) => {
@@ -437,14 +545,16 @@ export function createStation(options: StationOptions): Station {
   };
   draw(0);
 
-  // ----- Motion: sway at rest, follow the pointer, coast, ease to arrow-key targets.
+  // ----- Motion: sway at rest, follow the pointer, coast, ease to where the keys (or Home) sent it.
   let mode: Mode = still ? 'still' : 'sway';
-  let vYaw = 0, vPitch = 0;
-  const target = { yaw, pitch };
-  const sway = { anchor: yaw, start: performance.now(), dir: 1, ramp: options.yaw === undefined ? 0 : SWAY_RAMP_MS };
+  let spin: V3 = [0, 0, 0]; // angular velocity while coasting, view space, rad/ms
+  let target = q;
+  let easeMs = EASE_KEY_MS;
+  // The sway turns it a few degrees either way about its own up axis, around where it was left.
+  const sway = { anchor: q, start: performance.now(), dir: 1, ramp: carried ? SWAY_RAMP_MS : 0 };
   const resumeSway = (t: number, dir: number) => {
     mode = 'sway';
-    sway.anchor = yaw;
+    sway.anchor = q;
     sway.start = t;
     sway.dir = dir < 0 ? -1 : 1;
     sway.ramp = SWAY_RAMP_MS;
@@ -455,24 +565,21 @@ export function createStation(options: StationOptions): Station {
       const e = t - sway.start;
       const r = sway.ramp ? Math.min(1, e / sway.ramp) : 1;
       const amp = SWAY_DEG * r * r * (3 - 2 * r);
-      yaw = sway.anchor + sway.dir * amp * Math.sin((e / SWAY_PERIOD_MS) * Math.PI * 2);
+      q = qmul(sway.anchor, qexp([0, sway.dir * amp * RAD * Math.sin((e / SWAY_PERIOD_MS) * Math.PI * 2), 0]));
     } else if (mode === 'coast') {
-      yaw += vYaw * dt;
-      pitch += vPitch * dt;
-      if (pitch <= PITCH_MIN || pitch >= PITCH_MAX) vPitch = 0;
-      pitch = clamp(pitch, PITCH_MIN, PITCH_MAX);
-      vYaw *= Math.exp(-dt / COAST_YAW_MS);
-      vPitch *= Math.exp(-dt / COAST_PITCH_MS);
-      if (Math.abs(vYaw) < 0.0004 && Math.abs(vPitch) < 0.0004) resumeSway(t, vYaw);
-    } else if (mode === 'ease') {
-      const k = 1 - Math.exp(-dt / 120);
-      yaw += (target.yaw - yaw) * k;
-      pitch += (target.pitch - pitch) * k;
-      if (Math.abs(target.yaw - yaw) < 0.05 && Math.abs(target.pitch - pitch) < 0.05) {
-        yaw = target.yaw;
-        pitch = target.pitch;
-        resumeSway(t, 1);
+      q = turn(q, scale(spin, dt));
+      spin = scale(spin, Math.exp(-dt / COAST_MS));
+      if (length(spin) < 0.0004 * RAD) {
+        // Sway on in the direction it was spinning about its own up axis.
+        const up = camera(q).up;
+        resumeSway(t, spin[0] * up[0] + spin[1] * up[1] + spin[2] * up[2]);
       }
+    } else if (mode === 'ease') {
+      const left = between(q, target);
+      if (length(left) < 0.05 * RAD) {
+        q = target;
+        resumeSway(t, 1);
+      } else q = turn(q, scale(left, 1 - Math.exp(-dt / easeMs)));
     }
   };
 
@@ -514,6 +621,27 @@ export function createStation(options: StationOptions): Station {
     if (key === broken && options.onEnter) options.onEnter();
     else options.onInspect?.(key);
   };
+  // Trackball: where the station's centre is on screen, and viewBox units per CSS px, measured as a drag starts.
+  let ball = { x: 0, y: 0, unit: 1 };
+  let dragEndedAt = -Infinity;
+  /** The turn for a pointer move from (x0, y0) to (x1, y1), CSS px: about the screen axis across the move, except
+   *  that far out from the centre, the part of the move that circles it rolls the station instead. */
+  const dragTurn = (x0: number, y0: number, x1: number, y1: number): V3 => {
+    let dx = x1 - x0, dy = y1 - y0;
+    // Measured at the middle of the move, so moving straight back undoes it exactly.
+    const rx = (x0 + x1) / 2 - ball.x, ry = (y0 + y1) / 2 - ball.y;
+    const r = Math.hypot(rx, ry);
+    const w = r ? smoothstep(ROLL_FROM, ROLL_TO, r * ball.unit) : 0;
+    let roll = 0;
+    if (w > 0) {
+      const around = (rx * dy - ry * dx) / r; // px, clockwise on screen
+      roll = (-w * around) / r;
+      dx += (w * around * ry) / r;
+      dy -= (w * around * rx) / r;
+    }
+    const k = TURN_PER_PX * RAD;
+    return [dy * k, dx * k, roll];
+  };
 
   element.addEventListener('pointerdown', (event) => {
     if (zooming || event.button !== 0 || !event.isPrimary) return;
@@ -528,13 +656,14 @@ export function createStation(options: StationOptions): Station {
       element.setPointerCapture(event.pointerId);
       element.classList.add('dragging');
       if (mode !== 'still') mode = 'drag';
+      const box = svg.getBoundingClientRect();
+      ball = { x: box.left + (box.width * CX) / 1000, y: box.top + (box.height * CY) / 560, unit: 1000 / (box.width || 1000) };
     }
-    yaw += (event.clientX - gesture.x) * YAW_PER_PX;
-    pitch = clamp(pitch + (event.clientY - gesture.y) * PITCH_PER_PX, PITCH_MIN, PITCH_MAX);
+    q = turn(q, dragTurn(gesture.x, gesture.y, event.clientX, event.clientY));
     gesture.x = event.clientX;
     gesture.y = event.clientY;
     const t = event.timeStamp;
-    gesture.samples.push([t, yaw, pitch]);
+    gesture.samples.push([t, event.clientX, event.clientY]);
     while (gesture.samples.length > 2 && t - gesture.samples[0][0] > 90) gesture.samples.shift();
     redraw();
   });
@@ -552,16 +681,16 @@ export function createStation(options: StationOptions): Station {
     if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
     swallowClick = true; // the click that follows a drag doesn't count, wherever it lands
     setTimeout(() => (swallowClick = false), 0);
+    dragEndedAt = performance.now();
     if (still) return;
-    // Fling: the speed over the last ~90 ms, unless the pointer had stopped.
+    // Fling: the pointer's speed over the last ~90 ms, as a spin, unless the pointer had stopped.
     const s = g.samples;
     const first = s[0], end = s[s.length - 1];
+    spin = [0, 0, 0];
     if (first && end && end[0] > first[0] && event.timeStamp - end[0] < 60) {
-      vYaw = clamp((end[1] - first[1]) / (end[0] - first[0]), -MAX_SPIN, MAX_SPIN);
-      vPitch = clamp((end[2] - first[2]) / (end[0] - first[0]), -MAX_SPIN / 3, MAX_SPIN / 3);
-    } else {
-      vYaw = 0;
-      vPitch = 0;
+      spin = scale(dragTurn(first[1], first[2], end[1], end[2]), 1 / (end[0] - first[0]));
+      const rate = length(spin);
+      if (rate > MAX_SPIN * RAD) spin = scale(spin, (MAX_SPIN * RAD) / rate);
     }
     mode = 'coast';
   };
@@ -583,24 +712,49 @@ export function createStation(options: StationOptions): Station {
     if (card) clickModule(card.dataset.key as ModuleKey);
   });
 
-  // ----- Keyboard: arrows turn it while it has focus.
-  svg.addEventListener('keydown', (event) => {
-    const turn: Record<string, [number, number]> = { ArrowLeft: [-KEY_YAW, 0], ArrowRight: [KEY_YAW, 0], ArrowUp: [0, -KEY_PITCH], ArrowDown: [0, KEY_PITCH] };
-    const by = turn[event.key];
-    if (!by || zooming) return;
-    event.preventDefault();
+  // ----- Back to rest: Home, or a double-click anywhere but a button.
+  const goHome = () => {
+    if (zooming) return;
     if (still) {
-      yaw += by[0];
-      pitch = clamp(pitch + by[1], PITCH_MIN, PITCH_MAX);
+      q = REST;
       redraw();
       return;
     }
-    if (mode !== 'ease') {
-      target.yaw = yaw;
-      target.pitch = pitch;
+    target = REST;
+    easeMs = EASE_HOME_MS;
+    mode = 'ease';
+  };
+  element.addEventListener('dblclick', (event) => {
+    if (gesture || performance.now() - dragEndedAt < 350) return; // a double-click, not two quick drags
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    event.preventDefault();
+    goHome();
+  });
+
+  // ----- Keyboard, while it has focus: arrows turn it as if dragged that way; Q and E (or Shift+←/→) roll it.
+  const K = KEY_TURN * RAD;
+  const KEYS: Record<string, V3> = {
+    ArrowLeft: [0, -K, 0], ArrowRight: [0, K, 0], ArrowUp: [-K, 0, 0], ArrowDown: [K, 0, 0],
+    q: [0, 0, K], e: [0, 0, -K], 'Shift+ArrowLeft': [0, 0, K], 'Shift+ArrowRight': [0, 0, -K],
+  };
+  svg.addEventListener('keydown', (event) => {
+    if (zooming || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Home') {
+      event.preventDefault();
+      goHome();
+      return;
     }
-    target.yaw += by[0];
-    target.pitch = clamp(target.pitch + by[1], PITCH_MIN, PITCH_MAX);
+    const key = event.key.length === 1 ? event.key.toLowerCase() : (event.shiftKey ? 'Shift+' : '') + event.key;
+    const by = KEYS[key] ?? KEYS[event.key];
+    if (!by) return;
+    event.preventDefault();
+    if (still) {
+      q = turn(q, by);
+      redraw();
+      return;
+    }
+    target = turn(mode === 'ease' ? target : q, by);
+    easeMs = EASE_KEY_MS;
     mode = 'ease';
   });
 
@@ -608,14 +762,16 @@ export function createStation(options: StationOptions): Station {
     element,
     async zoomIn() {
       zooming = true;
+      cancelAnimationFrame(frame); // hold still, so the module stays where the camera flies
+      cancelAnimationFrame(pending);
       if (broken) {
-        const b = camera(yaw, pitch).at(ANCHORS[broken]);
+        const b = camera(drawnAt, zoom).at(ANCHORS[broken]);
         stage.style.transformOrigin = (b[0] / 10).toFixed(1) + '% ' + ((b[1] / 560) * 100).toFixed(1) + '%';
       }
       stage.classList.add('zooming');
       await wait(reducedMotion() ? 0 : 650);
     },
-    view: () => ({ yaw, pitch }),
+    view: () => ({ orientation: [...q] as Quat }),
     destroy() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(pending);
