@@ -1,0 +1,46 @@
+/* Dockmaster, the Airlock & Docking module's screen. Hazard orange on slate. The border is green while the next arrival is confirmed and its hatch prepped, red when it isn't. */
+#dockmaster {
+  --accent: #5EE08F;
+  --hazard: #FF9B3D;
+  --hazard-deep: #2B1A0C;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10141C;
+  color: #E8ECF4;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#dockmaster[data-status="broken"] { --accent: #FF6B6B; }
+#dockmaster h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #F3D9BD; }
+
+#dockmaster .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#dockmaster .title { display: flex; align-items: center; gap: 12px; }
+#dockmaster .badge { width: 48px; height: 48px; padding: 7px; box-sizing: border-box; border-radius: 14px; background: var(--hazard-deep); fill: none; stroke: var(--hazard); stroke-width: 2.2; stroke-linecap: round; }
+#dockmaster h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #FFE3C6; }
+#dockmaster .title p { margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .next-arrival { margin: 0; padding: 8px 14px; border-radius: 999px; background: #1A2130; color: #A3ADC2; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#dockmaster .next-arrival span { color: #FFD2A6; font-weight: 600; }
+
+/* The arrivals board: one row per arrival, from Earth. */
+#dockmaster .arrivals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#dockmaster .arrival { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; border-left: 4px solid var(--hazard); }
+#dockmaster .arrival-line { margin: 0; font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#dockmaster .arrival .craft { color: #FFE3C6; }
+#dockmaster .arrival .when { color: #FFD2A6; }
+#dockmaster .arrival .confirm { padding: 3px 12px; border-radius: 999px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
+#dockmaster .arrival[data-state="confirmed"] .confirm { background: #0F2A1C; color: #5EE08F; }
+#dockmaster .arrival[data-state="rejected"] .confirm { background: #2A0F15; color: #FF8A8A; }
+#dockmaster .arrival .cargo { grid-column: 1 / -1; margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .arrivals .empty { padding: 14px 16px; border-radius: 16px; background: #151B27; color: #A3ADC2; font-size: 14px; }
+
+/* Hatch prep for the next arrival. */
+#dockmaster .prep { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; }
+#dockmaster .prep h2 { margin: 0; }
+#dockmaster .prep-what { margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .prep-status { margin: 0; padding: 8px 12px; border-radius: 10px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#dockmaster .prep-status[data-state="ready"] { background: #0F2A1C; color: #5EE08F; }
+#dockmaster .prep-status[data-state="rejected"] { background: #2A0F15; color: #FF8A8A; }
