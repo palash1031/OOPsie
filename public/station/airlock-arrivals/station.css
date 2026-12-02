@@ -27,14 +27,14 @@
 
 /* The arrivals board: one row per arrival, from Earth. */
 #dockmaster .arrivals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-#dockmaster .arrival { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; border-left: 4px solid var(--hazard); }
-#dockmaster .arrival-line { margin: 0; font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#dockmaster .arrival { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; border-left: 4px solid var(--hazard); }
+#dockmaster .arrival-line { grid-column: 1 / -1; margin: 0; font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; white-space: nowrap; }
 #dockmaster .arrival .craft { color: #FFE3C6; }
 #dockmaster .arrival .when { color: #FFD2A6; }
-#dockmaster .arrival .confirm { padding: 3px 12px; border-radius: 999px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
+#dockmaster .arrival .confirm { grid-column: 2; grid-row: 2; padding: 3px 12px; border-radius: 999px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
 #dockmaster .arrival[data-state="confirmed"] .confirm { background: #0F2A1C; color: #5EE08F; }
 #dockmaster .arrival[data-state="rejected"] .confirm { background: #2A0F15; color: #FF8A8A; }
-#dockmaster .arrival .cargo { grid-column: 1 / -1; margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .arrival .cargo { grid-column: 1; grid-row: 2; margin: 0; font-size: 14px; color: #A3ADC2; }
 #dockmaster .arrivals .empty { padding: 14px 16px; border-radius: 16px; background: #151B27; color: #A3ADC2; font-size: 14px; }
 
 /* Hatch prep for the next arrival. */
