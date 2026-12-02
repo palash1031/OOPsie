@@ -1,9 +1,9 @@
 // Earth's side of nav-attitude (#190). Earth sends azimuths in degrees: the Sun at
-// 135°, Earth at 240°. Helm answers with pointing vectors. Earth turns each {x, y}
+// 150°, Earth at 240°. Helm answers with pointing vectors. Earth turns each {x, y}
 // back into an angle and turns down anything more than 1° off what it's meant to face.
 ground.incident('nav-attitude', {
   'GET /api/nav/sun': (req, g) =>
-    g.json(200, { asOf: '2027-01-18T10:05:40.000Z', sunAzimuth: 135, earthAzimuth: 240 }, { 'X-Units': 'degrees, as Earth has always done it' }),
+    g.json(200, { asOf: '2027-01-18T10:05:40.000Z', sunAzimuth: 150, earthAzimuth: 240 }, { 'X-Units': 'degrees, as Earth has always done it' }),
 
   'POST /api/nav/attitude': async (req, g) => {
     const body = await g.body(req);
@@ -14,7 +14,7 @@ ground.incident('nav-attitude', {
     const angle = (Math.atan2(body.y, body.x) * 180) / Math.PI;
     const off = Math.abs(((((angle - body.azimuth) % 360) + 540) % 360) - 180);
     if (off > 1) {
-      const goal = body.azimuth === 135 ? 'the Sun' : 'its target, ' + body.azimuth + '°';
+      const goal = body.azimuth === 150 ? 'the Sun' : 'its target, ' + body.azimuth + '°';
       return g.json(409, { error: 'Attitude points ' + Math.round(off) + '° off ' + goal });
     }
     g.accept('attitude', body.id, { azimuth: body.azimuth, x: body.x, y: body.y });

@@ -1,8 +1,9 @@
 // Incident #190: Helm points the solar panels away from the Sun.
-// Cause: Earth sends azimuths in degrees ("sunAzimuth": 135). station.helm.pointing(deg)
+// Cause: Earth sends azimuths in degrees ("sunAzimuth": 150). station.helm.pointing(deg)
 // does const a = deg; and returns { x: Math.cos(a), y: Math.sin(a) }, but Math.cos and
-// Math.sin take radians: 135 radians points at about 175°, 40° off the Sun. The arrays
-// and the antenna both get their vector from pointing, and station.helm.toRad is right there.
+// Math.sin take radians: 150 radians points at about 314°, 164° off the Sun, so the arrays
+// face away from it. The arrays and the antenna both get their vector from pointing, and
+// station.helm.toRad is right there.
 // Principal fix: const a = this.toRad(deg);. deg * Math.PI / 180 is also Clean.
 import type { GroundEntry, PuzzleManifest, TestContext } from '../../engine/types';
 import { meta } from './meta';
@@ -32,7 +33,7 @@ export const manifest: PuzzleManifest = {
   stylesheets: ['station.css'],
   app: { name: 'Helm', rootId: 'helm', comment: 'Helm v3. The Sun is the big bright one. Usually.' },
   clues: [
-    { level: 'warn', text: /^helm › attitude rejected \(409\): Attitude points 40° off the Sun/ },
+    { level: 'warn', text: /^helm › attitude rejected \(409\): Attitude points 164° off the Sun/ },
     { level: 'warn', text: /^helm › antenna rejected \(409\): Antenna points 169° off Earth/ },
   ],
 
@@ -53,7 +54,7 @@ export const manifest: PuzzleManifest = {
       { kind: '+', text: '    const a = this.toRad(deg);' },
     ],
     explanation:
-      'Earth sends azimuths in degrees, and Math.cos and Math.sin take radians. 135 radians is about 21 and a half turns, which ends near 175°, 40° off the Sun. ' +
+      'Earth sends azimuths in degrees, and Math.cos and Math.sin take radians. 150 radians is just short of 24 full turns, which ends near 314°, 164° off the Sun: the arrays faced away from it. ' +
       'pointing is the one place Helm turns an azimuth into a vector, and the arrays and the antenna both use it, ' +
       'so converting there with toRad, the helper sitting right above it, fixes both.',
   },
@@ -62,14 +63,14 @@ export const manifest: PuzzleManifest = {
   prTitle: 'fix(nav): convert degrees to radians',
   reviewOpener: 'The panels face the Sun and the antenna faces Earth. Both are traditional.',
   trail: [
-    { tool: 'Elements', title: 'Symptom', detail: 'The compass needle sits well off the Sun marker: arrays at 175°, the Sun at 135°', sites: [] },
+    { tool: 'Elements', title: 'Symptom', detail: 'The compass needle points away from the Sun marker: arrays at 314°, the Sun at 150°, 0% lit', sites: [] },
     {
       tool: 'Network',
       title: 'First clue',
-      detail: 'POST /api/nav/attitude answers 409: Attitude points 40° off the Sun. The antenna gets a 409 too.',
+      detail: 'POST /api/nav/attitude answers 409: Attitude points 164° off the Sun. The antenna gets a 409 too.',
       sites: ['fn:station.helm.alignArrays', 'fn:station.helm.pointAntenna'],
     },
-    { tool: 'Network', title: 'The data', detail: 'GET /api/nav/sun sends "sunAzimuth": 135, in degrees', sites: [] },
+    { tool: 'Network', title: 'The data', detail: 'GET /api/nav/sun sends "sunAzimuth": 150, in degrees', sites: [] },
     {
       tool: 'Sources',
       title: 'Root cause',
@@ -98,7 +99,7 @@ export const manifest: PuzzleManifest = {
   hiddenTests: [
     {
       name: 'The arrays point at the Sun',
-      run: (ctx) => eventually(ctx, async () => (await ctx.ground('attitude')).some((entry) => entry.id === 'ARRAYS' && facing(entry, 135))),
+      run: (ctx) => eventually(ctx, async () => (await ctx.ground('attitude')).some((entry) => entry.id === 'ARRAYS' && facing(entry, 150))),
     },
     {
       name: 'The antenna points at Earth',
@@ -121,15 +122,15 @@ export const manifest: PuzzleManifest = {
   ],
 
   hints: [
-    { text: 'Quack. Earth says the Sun is at 135 degrees. Where is Helm pointing?' },
+    { text: 'Quack. Earth says the Sun is at 150 degrees. Where is Helm pointing?' },
     {
       text: 'Quack. Open the failing /api/nav/attitude request and read Earth’s answer, then check /api/nav/sun.',
       show: { panel: 'network', request: '/api/nav/attitude' },
     },
     {
       text:
-        'Quack. Let’s read it. Earth sends sunAzimuth: 135, in degrees. The attitude request sends an x and a y that aren’t 135 degrees, ' +
-        'and Earth answers 409: Attitude points 40° off the Sun.',
+        'Quack. Let’s read it. Earth sends sunAzimuth: 150, in degrees. The attitude request sends an x and a y that aren’t 150 degrees, ' +
+        'and Earth answers 409: Attitude points 164° off the Sun. That’s almost straight away from it.',
       show: { panel: 'network', request: '/api/nav/attitude' },
     },
     {
@@ -149,7 +150,7 @@ export const manifest: PuzzleManifest = {
       color: '#6FD3FF',
       text: 'Localhost, Mission Control. Your arrays are pointed at deep space. Deep space has no power for you.',
     },
-    { afterMs: 4800, who: 'ENG TOLL 10:06:18', color: '#9FB3D9', text: 'Earth gives the Sun at 135 degrees. Helm turned us to something else entirely.' },
+    { afterMs: 4800, who: 'ENG TOLL 10:06:18', color: '#9FB3D9', text: 'Earth gives the Sun at 150 degrees. Helm turned us to something else entirely.' },
     { afterMs: 10400, who: 'CMDR RUIZ 10:06:40', color: '#FF8A8A', text: 'WHY IS IT DARK ON THE SUNNY SIDE', shout: true },
   ],
 
