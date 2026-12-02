@@ -12,10 +12,9 @@ station.ui = {
           '<svg class="badge" viewBox="0 0 48 48" aria-hidden="true"><path d="M19 9h10v10h10v10H29v10H19V29H9V19h10z"/></svg>' +
           '<div><h1>Sickbay</h1><p>Crew &amp; Medical, Station Localhost</p></div>' +
         '</div>' +
-        '<p class="synced"></p>' +
       '</header>' +
       '<section class="rx">' +
-        '<div class="section-head"><h2>Prescriptions</h2><span class="label">Each dose is checked</span></div>' +
+        '<div class="section-head"><h2>Prescriptions</h2><span class="label synced" data-synced="pending"></span></div>' +
         '<ul class="rx-list"></ul>' +
       '</section>' +
       '<section class="pharmacy">' +
@@ -51,14 +50,16 @@ station.ui = {
     const { order } = station.pharmacy;
     const escape = (value) => String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     this.root.querySelector('.rx-list').innerHTML = this.renderRx();
-    this.root.querySelector('.synced').textContent = synced
+    const sync = this.root.querySelector('.synced');
+    sync.dataset.synced = !synced ? 'pending' : synced.valid === synced.total ? 'ok' : 'short';
+    sync.textContent = synced
       ? 'Flight surgeon: ' + synced.valid + ' of ' + synced.total + ' valid'
       : 'Sending to the flight surgeon…';
 
     const names = Object.fromEntries(station.med.prescriptions().map((p) => [p.item, p.drug]));
     this.root.querySelector('.order-id').textContent = 'Order ' + station.config.med.order;
     this.root.querySelector('.order').innerHTML = order
-      ? order.items.map((line) => '<li>' + escape((names[line.item] || line.item) + ' ' + line.dose + ' ×' + line.qty) + '</li>').join('')
+      ? order.items.map((line) => '<li>' + escape(names[line.item] || line.item) + '</li>').join('')
       : '';
     const line = this.root.querySelector('.order-line');
     line.dataset.order = !order ? 'pending' : order.ok ? 'ordered' : 'rejected';
