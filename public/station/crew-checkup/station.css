@@ -1,0 +1,52 @@
+/* Sickbay, the Crew & Medical module's screen: mint and white, like a clinic. The border is green while the checkup is booked and Earth knows who's in the room, red when not. */
+#sickbay {
+  --accent: #5EE08F;
+  --mint: #2DBE8C;
+  --mint-deep: #0F6B50;
+  --mint-pale: #DDF4EA;
+  --ink: #15332B;
+  --muted: #5E7C72;
+  --line: #CFE7DC;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #F2FAF6;
+  color: var(--ink);
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#sickbay[data-status="broken"] { --accent: #FF6B6B; }
+#sickbay h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+#sickbay .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+#sickbay .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#sickbay .title { display: flex; align-items: center; gap: 12px; }
+#sickbay .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--mint-pale); fill: var(--mint); }
+#sickbay h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--mint-deep); }
+#sickbay .title p { margin: 0; font-size: 14px; color: var(--muted); }
+#sickbay .room { margin: 0; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid var(--line); color: var(--mint-deep); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#sickbay .crew,
+#sickbay .checkup { display: flex; flex-direction: column; gap: 10px; }
+#sickbay .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* The crew cards. Dr. Osei's picks for the checkup are highlighted. */
+#sickbay .crew-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#sickbay .crew-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 16px; background: #FFFFFF; border: 2px solid var(--line); }
+#sickbay .crew-card .name { font-size: 18px; font-weight: 700; }
+#sickbay .crew-card .role { font-size: 13px; color: var(--muted); }
+#sickbay .crew-card.selected { border-color: var(--mint); background: #EAFBF3; }
+#sickbay .crew-card.selected::after { content: '✓ Checkup'; position: absolute; top: 12px; right: 14px; padding: 1px 10px; border-radius: 999px; background: var(--mint); color: #FFFFFF; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; }
+
+#sickbay .checkup { padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid var(--line); }
+#sickbay .booking { padding: 2px 12px; border-radius: 999px; background: var(--mint-pale); color: var(--muted); font: 700 13px 'JetBrains Mono', ui-monospace, monospace; }
+#sickbay .booking[data-booking="booked"] { color: var(--mint-deep); }
+#sickbay .booking[data-booking="rejected"] { background: #FDE3E0; color: #C2413A; }
+#sickbay .selected-line { margin: 0; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink); }
+#sickbay .report-line { margin: 0; font-size: 15px; color: var(--muted); }
+#sickbay .report-line[data-report="sent"] { color: var(--mint-deep); font-weight: 600; }
+#sickbay .report-line[data-report="sent"]::before { content: '✓ '; }
+#sickbay .report-line[data-report="rejected"] { color: #C2413A; font-weight: 600; }
