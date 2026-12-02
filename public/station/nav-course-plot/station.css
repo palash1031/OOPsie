@@ -1,0 +1,52 @@
+/* Helm, the Propulsion & Nav module's screen: an amber HUD on black. The border is green while Helm flies an armed plan for its target, red when it doesn't. */
+#helm {
+  --accent: #5EE08F;
+  --amber: #FFB547;
+  --amber-dim: #B07A2A;
+  --amber-deep: #2A1C08;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #0B0A07;
+  color: #F6E7C8;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#helm[data-status="broken"] { --accent: #FF6B6B; }
+#helm .live { display: flex; flex-direction: column; gap: 18px; }
+#helm .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber-dim); }
+
+#helm .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#helm .title { display: flex; align-items: center; gap: 12px; }
+#helm .badge { width: 48px; height: 48px; padding: 6px; box-sizing: border-box; border-radius: 14px; background: var(--amber-deep); fill: none; stroke: var(--amber); stroke-width: 2; }
+#helm .badge .dot { fill: var(--amber); stroke: none; }
+#helm h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--amber); }
+#helm .title p { margin: 0; font-size: 14px; color: #B9A784; }
+#helm .clock { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--amber-deep); color: #D9B97A; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#helm .clock span { color: var(--amber); font-weight: 600; }
+
+#helm .hud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#helm .tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: #12100A; border: 1px solid #2E2414; }
+#helm .value { font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#helm .target-card,
+#helm .plan-card,
+#helm .debris-card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 16px; background: #14110A; border: 1px solid #3A2C14; }
+#helm .card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#helm .target-line { margin: 0; font: 600 22px 'JetBrains Mono', ui-monospace, monospace; color: #FFE2A8; }
+#helm .target-line .why { font-size: 15px; font-weight: 400; color: #D9B97A; }
+#helm .state-badge,
+#helm .report { padding: 3px 12px; border-radius: 999px; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; background: #2A2410; color: var(--amber); }
+#helm .plan-card[data-state="armed"] .state-badge,
+#helm .debris-card[data-report="sent"] .report { background: #0F2A1C; color: #5EE08F; }
+#helm .plan-card[data-state="rejected"] .state-badge,
+#helm .debris-card[data-report="rejected"] .report { background: #2A0F15; color: #FF8A8A; }
+#helm .plan-line { margin: 0; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); }
+#helm .plan-name { color: #FFE2A8; }
+#helm .plan-card[data-state="rejected"] .plan-line { color: #FF8A8A; }
+#helm .burns { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+#helm .burns li { padding: 4px 10px; border-radius: 10px; background: #12100A; border: 1px solid #2E2414; color: #D9C59C; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#helm .debris-line { margin: 0; font: 14px 'JetBrains Mono', ui-monospace, monospace; color: #D9C59C; }
