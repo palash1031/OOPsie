@@ -1,0 +1,45 @@
+/* Dockmaster, the Airlock & Docking module's screen. Hazard orange on slate. The border is green while the suit's telemetry and the hatch log reach Earth, red when they don't. */
+#dockmaster {
+  --accent: #5EE08F;
+  --hazard: #FF9B3D;
+  --hazard-deep: #2B1A0C;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10141C;
+  color: #E8ECF4;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#dockmaster[data-status="broken"] { --accent: #FF6B6B; }
+#dockmaster h2 { margin: 0; font-size: 16px; font-weight: 700; color: #F3D9BD; }
+
+#dockmaster .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#dockmaster .title { display: flex; align-items: center; gap: 12px; }
+#dockmaster .badge { width: 48px; height: 48px; padding: 7px; box-sizing: border-box; border-radius: 14px; background: var(--hazard-deep); fill: none; stroke: var(--hazard); stroke-width: 2.2; stroke-linecap: round; }
+#dockmaster h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #FFE3C6; }
+#dockmaster .title p { margin: 0; font-size: 14px; color: #A3ADC2; }
+#dockmaster .eva-pill { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--hazard-deep); color: var(--hazard); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+/* The suit outside, and its telemetry. */
+#dockmaster .eva,
+#dockmaster .hatch-log { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #151B27; border: 1px solid #2A3448; }
+#dockmaster .suit-line { margin: 0; font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#dockmaster .suit-name { color: #FFE3C6; }
+#dockmaster .telemetry { color: #C9D1E0; }
+#dockmaster .telemetry[data-state="live"] { color: #5EE08F; }
+#dockmaster .telemetry[data-state="rejected"] { color: #FF8A8A; }
+#dockmaster .readings { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; }
+#dockmaster .readings div { display: flex; gap: 8px; align-items: baseline; }
+#dockmaster .readings dt { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; color: #8C97AD; text-transform: uppercase; }
+#dockmaster .readings dd { margin: 0; font-size: 15px; color: #E8ECF4; }
+
+/* The hatch log, and whether Earth has it. */
+#dockmaster .events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: 14px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#dockmaster .events li::before { content: '› '; color: var(--hazard); }
+#dockmaster .log-status { margin: 0; padding: 8px 12px; border-radius: 10px; background: #1A2130; color: #C9D1E0; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#dockmaster .log-status[data-state="synced"] { background: #0F2A1C; color: #5EE08F; }
+#dockmaster .log-status[data-state="rejected"] { background: #2A0F15; color: #FF8A8A; }
