@@ -15,7 +15,7 @@ station.ui = {
           '<svg class="badge" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 16l17-8 17 8v17l-17 8-17-8z"/><path d="M7 16l17 8 17-8M24 24v17M15.5 12l17 8"/></svg>' +
           '<div><h1>Stowage</h1><p>Cargo, Station Localhost</p></div>' +
         '</div>' +
-        '<p class="ship">Next ship ' + escape(cargo.ship.craft) + ' · ' + escape(cargo.ship.due) + '</p>' +
+        '<p class="ship">Next ship ' + escape(cargo.ship.craft) + ' · <span class="when">' + escape(cargo.ship.due) + '</span></p>' +
       '</header>' +
       '<section class="hud">' +
         '<div class="tile"><span class="stencil">On the manifest</span><span class="value">' + cargo.manifestItems.toLocaleString('en-US') + ' items</span></div>' +
@@ -49,7 +49,7 @@ station.ui = {
     const state = !tracking ? 'asking' : tracking.found ? 'found' : 'missing';
     const confirm = !confirmation ? 'pending' : confirmation.ok ? 'confirmed' : 'failed';
     const where =
-      state === 'found' ? escape(tracking.status) + ' by ' + escape(tracking.ship) + ', ' + escape(tracking.on) + ' · bin ' + escape(tracking.bin)
+      state === 'found' ? escape(tracking.status) + ' by ' + escape(tracking.ship) + ', <span class="when">' + escape(tracking.on) + '</span> · bin ' + escape(tracking.bin)
       : state === 'missing' ? 'Earth: not found (' + tracking.status + ')'
       : 'asking Earth…';
     return (

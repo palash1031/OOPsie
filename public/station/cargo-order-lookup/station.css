@@ -20,6 +20,8 @@
 #stowage[data-status="broken"] { --accent: #FF6B6B; }
 /* Labels stencilled on, as on the crates. */
 #stowage .stencil { margin: 0; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--khaki); }
+/* A date stays on one line: "4 Dec 14:40 UTC", never "4" and "Dec 14:40 UTC". */
+#stowage .when { white-space: nowrap; }
 
 #stowage .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 #stowage .title { display: flex; align-items: center; gap: 12px; }
