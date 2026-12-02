@@ -1,0 +1,58 @@
+/* Stowage, the Cargo module's screen: khaki stencil labels on olive drab. The border is green while the resupply order is with Earth, red when it isn't. */
+#stowage {
+  --accent: #5EE08F;
+  --khaki: #D3C28C;
+  --khaki-dim: #8F8259;
+  --khaki-deep: #2A2618;
+  --crate: #17160F;
+  --seam: #353120;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #11110C;
+  color: #EDE6CF;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#stowage[data-status="broken"] { --accent: #FF6B6B; }
+/* Labels stencilled on, as on the crates. */
+#stowage .stencil { margin: 0; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--khaki); }
+
+#stowage .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#stowage .title { display: flex; align-items: center; gap: 12px; }
+#stowage .badge { width: 48px; height: 48px; padding: 7px; box-sizing: border-box; border-radius: 14px; background: var(--khaki-deep); fill: none; stroke: var(--khaki); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#stowage h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #F2E5BB; }
+#stowage .title p { margin: 0; font-size: 14px; color: #ABA48C; }
+#stowage .ship { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--khaki-deep); color: var(--khaki); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#stowage .hud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#stowage .tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: var(--crate); border: 1px solid var(--seam); }
+#stowage .tile .stencil { font-size: 11px; color: var(--khaki-dim); }
+#stowage .value { font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #F2E5BB; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Orders and lists going to Earth, one card each. */
+#stowage .paperwork { display: flex; flex-direction: column; gap: 10px; }
+#stowage .order { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--crate); border: 1px solid #3C3725; }
+#stowage .order-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+#stowage .order-name { display: flex; align-items: center; gap: 10px; font: 600 19px 'JetBrains Mono', ui-monospace, monospace; color: #F2E5BB; }
+#stowage .tag { padding: 1px 8px; border: 1px dashed var(--khaki-dim); border-radius: 4px; font: 700 11px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--khaki); }
+#stowage .order-badge { padding: 3px 12px; border-radius: 999px; background: var(--khaki-deep); color: var(--khaki); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#stowage .order[data-state="accepted"] .order-badge { background: #0F2A1C; color: #5EE08F; }
+#stowage .order[data-state="rejected"] .order-badge { background: #2A0F15; color: #FF8A8A; }
+#stowage .order[data-state="rejected"] { border-color: #5A2A2A; }
+#stowage .order-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#stowage .order-lines li { padding: 5px 12px; border-radius: 10px; background: #1E1C13; border: 1px solid var(--seam); font-size: 14px; color: #E4DBBE; }
+#stowage .order-lines .qty { font: 600 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--khaki); }
+#stowage .order-lines .note { color: #A39C84; }
+#stowage .order-foot { margin: 0; font: 13px 'JetBrains Mono', ui-monospace, monospace; color: #8E876F; }
+
+/* The hold: bins with stencilled ids, on crate-slat stripes. */
+#stowage .hold { display: flex; flex-direction: column; gap: 8px; }
+#stowage .bins { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+#stowage .bin { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--seam); background: repeating-linear-gradient(-45deg, #18170F 0 12px, #1C1B12 12px 24px); }
+#stowage .bin-id { font: 700 16px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.14em; color: var(--khaki); }
+#stowage .bin-what { font-size: 14px; color: #E4DBBE; }
+#stowage .bin-left { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #8E876F; }
