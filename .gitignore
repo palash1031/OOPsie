@@ -10,6 +10,14 @@ coverage/
 .env.*
 .claude/settings.local.json
 
+# Private design doc: the whole game and its theme, with spoilers. Never pushed.
+/DESIGN.md
+# Private incident catalogue and build plan, with every answer. Never pushed.
+/INCIDENTS.md
+
 # Generated from public/station/ by scripts/snapshot.mjs, which runs before
 # dev, build, typecheck and the tests.
 src/puzzles/*/files.json
+
+# Git worktrees that Claude Code agents work in.
+/.claude/worktrees/
