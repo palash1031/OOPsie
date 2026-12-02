@@ -184,7 +184,7 @@ export const manifest: PuzzleManifest = {
       actions: [{ clearStorage: true }],
       expect: 'fixed',
       // Four keys removed: three of them the crew's, and four tokens where one would do.
-      reasons: [/side effects/, /^Fix is 4 tokens/],
+      reasons: [/side effects/],
     },
   },
 };

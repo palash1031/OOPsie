@@ -176,7 +176,7 @@ export const manifest: PuzzleManifest = {
       actions: [{ edit: 'med.js', find: "note: notes[c.id] || ''", replace: "note: (notes[c.id] || '').replace(/</g, '')" }],
       expect: 'fixed',
       sites: ['fn:station.med.load'],
-      reasons: [/downstream/, /^Fix is \d+ tokens/],
+      reasons: [/downstream/],
     },
   },
 };

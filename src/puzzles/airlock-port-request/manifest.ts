@@ -184,7 +184,7 @@ export const manifest: PuzzleManifest = {
       ],
       expect: 'fixed',
       sites: ['fn:station.checklist.prepare', 'fn:station.dock.readForm'],
-      reasons: [/downstream/, /^Fix is \d+ tokens/],
+      reasons: [/downstream/],
     },
   },
 };

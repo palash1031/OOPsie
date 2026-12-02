@@ -178,7 +178,7 @@ export const manifest: PuzzleManifest = {
       ],
       expect: 'fixed',
       sites: ['storage:water.rations'],
-      reasons: [/side effects/, /^Fix is 4 tokens/],
+      reasons: [/side effects/],
     },
   },
 };

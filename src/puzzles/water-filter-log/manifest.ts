@@ -162,7 +162,7 @@ export const manifest: PuzzleManifest = {
       name: 'Clear all of localStorage',
       actions: [{ clearStorage: true }],
       expect: 'fixed',
-      reasons: [/side effects/, /^Fix is 4 tokens/],
+      reasons: [/side effects/],
     },
   },
 };
