@@ -1,0 +1,59 @@
+/* Stowage, the Cargo module's screen: khaki stencil labels on olive drab. The border is green while the inventory is loaded, red when it isn't. */
+#stowage {
+  --accent: #5EE08F;
+  --khaki: #D3C28C;
+  --khaki-dim: #8F8259;
+  --khaki-deep: #2A2618;
+  --crate: #17160F;
+  --seam: #353120;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #11110C;
+  color: #EDE6CF;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#stowage[data-status="broken"] { --accent: #FF6B6B; }
+/* Labels stencilled on, as on the crates. */
+#stowage .stencil { margin: 0; font: 700 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--khaki); }
+
+#stowage .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#stowage .title { display: flex; align-items: center; gap: 12px; }
+#stowage .badge { width: 48px; height: 48px; padding: 7px; box-sizing: border-box; border-radius: 14px; background: var(--khaki-deep); fill: none; stroke: var(--khaki); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#stowage h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #F2E5BB; }
+#stowage .title p { margin: 0; font-size: 14px; color: #ABA48C; }
+#stowage .ship { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--khaki-deep); color: var(--khaki); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#stowage .hud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#stowage .tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: var(--crate); border: 1px solid var(--seam); }
+#stowage .tile .stencil { font-size: 11px; color: var(--khaki-dim); }
+#stowage .value { font: 600 17px 'JetBrains Mono', ui-monospace, monospace; color: #F2E5BB; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cards: the inventory and the pick lists. */
+#stowage .order { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--crate); border: 1px solid #3C3725; }
+#stowage .order-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+#stowage .order-name { display: flex; align-items: center; gap: 10px; font: 600 18px 'JetBrains Mono', ui-monospace, monospace; color: #F2E5BB; }
+#stowage .tag { padding: 1px 8px; border: 1px dashed var(--khaki-dim); border-radius: 4px; font: 700 11px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--khaki); }
+#stowage .qty { font: 600 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--khaki); }
+#stowage .order-badge { padding: 3px 12px; border-radius: 999px; background: var(--khaki-deep); color: var(--khaki); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#stowage .order[data-state="loaded"] .order-badge { background: #0F2A1C; color: #5EE08F; }
+#stowage .order[data-state="failed"] .order-badge { background: #2A0F15; color: #FF8A8A; }
+#stowage .order[data-state="failed"] { border-color: #5A2A2A; }
+#stowage .empty { list-style: none; color: #8E876F; font-size: 14px; }
+
+/* The inventory: one bin each, with a stencilled id, on crate-slat stripes. */
+#stowage .bins { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+#stowage .bin { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--seam); background: repeating-linear-gradient(-45deg, #18170F 0 12px, #1C1B12 12px 24px); }
+#stowage .bin-id { font: 700 16px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.14em; color: var(--khaki); }
+#stowage .bin-what { font-size: 14px; color: #E4DBBE; }
+#stowage .bin-left { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #8E876F; }
+
+/* Pick lists: who asked for what, and which bin it's in. */
+#stowage .pick-lists { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#stowage .pick-lists li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--seam); background: #1A1911; font-size: 14px; color: #E4DBBE; }
+#stowage .pick-id { font: 700 14px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; color: var(--khaki); }
+#stowage .pick-for { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #8E876F; }
