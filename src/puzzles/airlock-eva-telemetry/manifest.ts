@@ -26,7 +26,9 @@ export const manifest: PuzzleManifest = {
   scripts: ['config.js', 'clock.js', 'eva.js', 'dock.js', 'ui.js', 'boot.js'],
   stylesheets: ['station.css'],
   app: { name: 'Dockmaster', rootId: 'dockmaster', comment: 'Dockmaster v2. Station time is UTC. Kip’s watch is not UTC.' },
-  clues: [{ level: 'warn', text: /^dockmaster › (suit telemetry|hatch log) rejected \(409\): Clock skew -?\d+ s exceeds 30 s/ }],
+  clues: [
+    { level: 'warn', text: /^dockmaster › (suit telemetry|hatch log) rejected \(409\): (Reading|Hatch log) from the (future|past): clock skew -?\d+ s exceeds 30 s$/ },
+  ],
 
   seedStorage: {
     // Kip set the station clock by his watch during the solar flare.
@@ -58,7 +60,7 @@ export const manifest: PuzzleManifest = {
     {
       tool: 'Network',
       title: 'First clue',
-      detail: 'POST /api/airlock/suits/telemetry gets a 409, Clock skew 3600 s exceeds 30 s, and its X-Station-Time is an hour after Earth’s Date',
+      detail: 'POST /api/airlock/suits/telemetry gets a 409, Reading from the future: clock skew 3600 s exceeds 30 s, and its X-Station-Time is an hour after Earth’s Date',
       sites: ['fn:station.eva.send', 'fn:station.dock.logHatch'],
     },
     { tool: 'Sources', title: 'The clock', detail: 'clock.js: station.clock.now() adds a stored offset to Date.now()', sites: ['fn:station.clock.now'] },
@@ -116,7 +118,7 @@ export const manifest: PuzzleManifest = {
     },
     {
       text:
-        'Quack. Let’s read it. X-Station-Time is exactly one hour after Earth’s Date, and Earth answers 409: Clock skew 3600 s exceeds 30 s. ' +
+        'Quack. Let’s read it. X-Station-Time is exactly one hour after Earth’s Date, and Earth answers 409, "Reading from the future: clock skew 3600 s exceeds 30 s". ' +
         'So the station adds an hour to every timestamp.',
       show: { panel: 'network', request: '/api/airlock/suits/telemetry' },
     },

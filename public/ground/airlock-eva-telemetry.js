@@ -1,6 +1,6 @@
 // Earth's side of airlock-eva-telemetry (#170). Earth checks every time the station
 // stamps on a request against its own clock, and turns down anything more than
-// 30 s off. Every reply carries Earth's Date header.
+// 30 s off as from the future (or the past). Every reply carries Earth's Date header.
 ground.incident('airlock-eva-telemetry', {
   'POST /api/airlock/suits/telemetry': async (req, g) => {
     const date = { Date: new Date().toUTCString() };
@@ -12,7 +12,8 @@ ground.incident('airlock-eva-telemetry', {
     }
     const skew = Math.round((at - Date.now()) / 1000);
     if (Math.abs(skew) > 30) {
-      return g.json(409, { error: 'Clock skew ' + skew + ' s exceeds 30 s', earthTime: new Date().toISOString() }, date);
+      const when = skew > 0 ? 'future' : 'past';
+      return g.json(409, { error: 'Reading from the ' + when + ': clock skew ' + skew + ' s exceeds 30 s', earthTime: new Date().toISOString() }, date);
     }
     g.accept('suit', body.id, { suit: body.suit, crew: body.crew, at: body.at });
     return g.json(200, { received: body.id }, { ...date, 'X-MCC-Note': 'Wave at the camera, Toll' });
@@ -28,7 +29,8 @@ ground.incident('airlock-eva-telemetry', {
     }
     const skew = Math.round((at - Date.now()) / 1000);
     if (Math.abs(skew) > 30) {
-      return g.json(409, { error: 'Clock skew ' + skew + ' s exceeds 30 s', earthTime: new Date().toISOString() }, date);
+      const when = skew > 0 ? 'future' : 'past';
+      return g.json(409, { error: 'Hatch log from the ' + when + ': clock skew ' + skew + ' s exceeds 30 s', earthTime: new Date().toISOString() }, date);
     }
     g.accept('hatch', 'outer', { events: body.events, at: body.at });
     return g.json(200, { logged: body.events.length }, date);
