@@ -283,6 +283,8 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
         await page.keyboard.press('Escape');
         await expect(info(page)).toHaveCount(0);
         await expect(station(page)).not.toHaveAttribute('data-focus');
+        // The focus clears at once, but the stilled station redraws at rest on the next frame. Aim after that.
+        await frames(page);
         const spot = await pointOn(page, m.key);
         expect(spot, m.key + ' should be visible somewhere').not.toBeNull();
         await page.mouse.click(spot!.x, spot!.y);
