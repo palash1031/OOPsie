@@ -372,6 +372,13 @@ button.callout:hover { background: #4A1420; }
 .bubble::before { content: ''; position: absolute; left: -8px; bottom: 18px; width: 18px; height: 18px; background: var(--yellow); transform: rotate(45deg); }
 .bubble-meta { margin-top: 6px; font-size: 13.5px; font-weight: 500; color: #5C4A12; }
 .bubble.pop { animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+/* Under the line: a hint's "Show me" button, then the meta ("Hint 2 of 5 · …"), side by side when they fit. */
+.bubble-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; }
+.bubble-foot .bubble-meta { margin-top: 0; }
+.bubble-show { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 2px; padding: 4px 10px 4px 12px; border: 0; border-radius: 10px; background: #1A1300; color: var(--yellow-light); font: 600 14px/1.2 var(--body); text-align: left; cursor: pointer; }
+.bubble-show:hover { background: #33290A; }
+.bubble-show svg { flex: 0 0 auto; }
+.bubble-show-where { font: 500 12.5px/1.2 var(--mono); color: #E9CF7A; overflow-wrap: anywhere; }
 
 .devtools { min-height: 0; display: flex; flex-direction: column; border-radius: 20px; background: var(--panel); border: 1px solid var(--panel-border); overflow: hidden; }
 .code-body { flex: 1 1 auto; min-height: 0; height: 100%; display: grid; grid-template-columns: 200px minmax(0, 1fr); }

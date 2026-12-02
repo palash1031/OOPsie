@@ -20,7 +20,7 @@ npm run dev
 
 Open http://localhost:5199/ and click **Report for duty**. Use `localhost`, not an IP address: the game runs on a service worker, which browsers only allow on localhost or HTTPS.
 
-Stuck? **Ask the duck** for a hint. Each hint adds a minute to your time.
+Stuck? **Ask the duck** for a hint. Hints go from a nudge to a near-answer, and most have a **Show me** button that jumps to the place they mention. Each hint adds a minute to your time.
 
 > **Spoiler warning:** the "Under the hood" section below, `src/puzzles/` and `tests/` all give away the answer. Play first.
 
@@ -78,7 +78,7 @@ npm run build        # production build in dist/
 | Station app | `public/station/<incident>/` | Plain, unminified scripts and CSS the player reads and fixes. |
 | Snapshot | `scripts/snapshot.mjs` → `src/puzzles/<incident>/files.json` | Build step that copies the original files: the editor's originals and the grader's baseline. It runs before `dev`, `build`, `typecheck` and the tests, and its output isn't committed. |
 | Ground station | `public/sw.js` | A service worker. It plays Earth's API (so there is no backend) and serves the station's files: your saved edit if there is one, otherwise the original. |
-| Manifest | `src/puzzles/<incident>/manifest.ts` | Files, seeded state, symptom, hidden checks, fix sites, hints, the console story, and the incident's text (page details, review voice, trail, Principal fix). |
+| Manifest | `src/puzzles/<incident>/manifest.ts` | Files, seeded state, symptom, hidden checks, fix sites, hints (a ladder from a nudge to a near-answer; see `Hint` in `src/engine/types.ts`), the console story, and the incident's text (page details, review voice, trail, Principal fix). |
 
 Notes:
 - The game's UI lives in a shadow DOM. On the incident page, the station app (`#ground-link`) is the only thing in the page's light DOM, so it's what players inspect in Elements, and the game's CSS never touches it.
@@ -112,14 +112,14 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
 
 ### Tests
 
-- **Unit** (`tests/unit/`): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats.
+- **Unit** (`tests/unit/`): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats, and every incident's duck hints (the voice, unique lines, Show me targets that exist).
 - **Browser** (`tests/e2e/`, stable over 3 repeats):
   - **Fix paths:** every fix path for #142.
   - **Game flow:** splash to alarm to incident, clicking the module, review and debrief, won't fix and Fired (including old records), an incident in progress, practice runs, the menu and sound setting, and a check that the console stays clean apart from the story and the real clues.
   - **In-game DevTools:** the Console's story, warnings, source links and prompt; Network's headers, payload and response; the Principal fix done entirely in Application; Elements; the log surviving a restart. The cues: the failed-requests pill (by keyboard, going quiet, behind a filter, reduced motion), the tab badges, the Console's new-messages pill, the Application prompt, and a restored Console line's link to Network.
   - **Editor:** a visible selection, change markers, the inline diff and revert.
   - **Station and sky:** dragging, clicks that still go in, and reduced motion.
-  - **Duck:** talking, the heal quack, and the yell.
+  - **Duck:** talking, the heal quack and the yell. The hints: all five in order, each Show me landing in the right place (even after an edit moves the code), and long hints fitting at 1440×900 and 1280×800.
 - The browser tests build the app in `e2e` mode (which keeps the `window.__oopsie` test hook) and serve it with `vite preview` on port 5299, so they don't depend on a dev server you have open. Set `E2E_PORT` to use another port. Each port gets its own build folder, so several runs can go side by side.
 
 <details>
@@ -157,3 +157,11 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
 6. Make sure a Clean fix exists in the files or stored data. The cause can live in code that's findable by reading, or in runtime state that needs DevTools to see. Mix both across days.
 7. Write the incident's text in the manifest: the page details, the healed line, the reviewer's opener, the trail through DevTools (with the fix sites each step covers), and the Principal fix.
 8. Network's cue only flags failed requests (status 400 or above, or no response). If your evidence is a successful request, make it reachable another way: a Console line that links to it, or a hint's Show me.
+9. Write five hints, one per rung of the ladder documented on `Hint` in `src/engine/types.ts`:
+   - a nudge;
+   - where to look;
+   - the evidence read aloud;
+   - where the bad value comes from;
+   - a near-answer naming where the cause lives.
+
+   Give every hint after the first a Show me target. Targets resolve on click, never by line number. The last one points at the Principal fix site.

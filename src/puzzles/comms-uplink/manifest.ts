@@ -111,9 +111,31 @@ export const manifest: PuzzleManifest = {
   ],
 
   hints: [
-    'Quack. What is Comms actually sending to Earth?',
-    'Quack. Open the Network panel and look at the request headers on /uplink.',
-    'Quack. Why would the station send plain text? Look at station.config, and where it comes from.',
+    { text: 'Quack. What is Comms actually sending to Earth?' },
+    {
+      text: 'Quack. Open the Network panel and look at the request headers on /uplink.',
+      show: { panel: 'network', request: '/uplink' },
+    },
+    {
+      text:
+        'Quack. Let’s read it. In the request headers, Content-Type is the label for what’s in the body, and it says text/plain. ' +
+        'The Payload tab shows the body: [object Object], not the message. ' +
+        'Earth answers 415 Unsupported Media Type, which means “I don’t take that format”. ' +
+        'The Response tab says it expected application/json but got text/plain. ' +
+        'Earth only reads JSON, so every message bounces.',
+      show: { panel: 'network', request: '/uplink' },
+    },
+    {
+      text: 'Quack. So why would the station send plain text? Comms reads its format from station.config. Look at where station.config comes from.',
+      show: { panel: 'sources', file: 'config.js', fn: 'station.loadConfig' },
+    },
+    {
+      text:
+        'Quack. Here’s where it starts. station.loadConfig() in config.js switches comms to plain text whenever the lowBandwidthComms flag is on. ' +
+        'That flag is saved in the browser’s localStorage, under station.flags. The Application panel shows it. ' +
+        'Kip turned it on during the solar flare and never turned it off. It’s still true.',
+      show: { panel: 'application', key: 'station.flags' },
+    },
   ],
 
   story: [
