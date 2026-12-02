@@ -42,6 +42,8 @@ station.ui = {
       : atmo.pressureStatus === 'rejected' ? 'Rejected by Earth'
       : atmo.pressureStatus === 'sending' ? 'Sending…'
       : 'Not sent';
+    // How many hatches the sensors report open: the ones the leak rate counts.
+    const open = air ? air.hatches.filter((h) => h.open).length : null;
 
     const hatches = (air ? air.hatches : []).map(
       (h) =>
@@ -74,7 +76,7 @@ station.ui = {
         '</div>' +
         '<div class="tiles">' +
           '<div class="tile leak" data-checked="' + !!leak + '" data-status="' + (leak ? leak.status : 'waiting') + '">' +
-            '<div class="tile-top"><span class="label">Leak rate</span><span class="label">Open hatches</span></div>' +
+            '<div class="tile-top"><span class="label">Leak rate</span><span class="label">Open hatches ' + (open === null ? '--' : open) + '</span></div>' +
             '<span class="value leak-rate">' + (leak ? leak.rate.toFixed(2) + ' kPa/h' : '—') + '</span>' +
             '<div class="leak-foot">' +
               (leak ? '<span class="leak-chip">' + (leak.rate > 0 ? 'LEAKING' : 'AIRTIGHT') + '</span>' : '<span class="leak-chip off">NO CHECK</span>') +
