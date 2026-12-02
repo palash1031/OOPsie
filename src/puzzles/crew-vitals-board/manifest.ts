@@ -147,7 +147,7 @@ export const manifest: PuzzleManifest = {
       afterMs: 1200,
       who: 'MCC 07:52:10',
       color: '#6FD3FF',
-      text: 'Localhost, Mission Control. Your handoff lists one crew member. We had four, last we checked.',
+      text: 'Localhost, Mission Control. Your handoff lists one crew member. Four of you were due vitals today.',
     },
     {
       afterMs: 4800,
