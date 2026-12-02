@@ -7,8 +7,10 @@ export interface Session {
   puzzle: string;
   /** Shift day this attempt belongs to (YYYY-MM-DD). */
   day: string;
-  /** A replay after today's official result: not recorded. */
+  /** A replay after today's official result, or an incident that isn't today's: not recorded. */
   practice: boolean;
+  /** Paged on a day with nothing new: Mission Control reran this older incident. It still counts. */
+  rerun: boolean;
   /** When the player copied the page. The clock runs from here. */
   startedAt: number;
   hints: number;
@@ -26,6 +28,12 @@ export interface Session {
   devtoolsTab: 'elements' | 'console' | 'sources' | 'network' | 'application';
   /** Cursor and scroll of the open file, restored after a restart. */
   editorPosition: { file: string; anchor: number; scrollTop: number } | null;
+  /**
+   * This round's localStorage, put aside while another incident's round had the
+   * station (localStorage holds one station at a time). Restored when this round
+   * loads again. See claimStation in station.ts.
+   */
+  stash: Record<string, string> | null;
   /** Set when the PR is opened. Grading runs after the station restarts from the PR. */
   deploy: { at: number } | null;
   wontfix: { at: number } | null;
@@ -34,12 +42,14 @@ export interface Session {
   view: 'review' | 'debrief';
 }
 
-const keyFor = (puzzle: string) => 'oopsie:session:' + puzzle;
+const PREFIX = 'oopsie:session:';
+const keyFor = (puzzle: string) => PREFIX + puzzle;
 
-const fresh = (puzzle: string, now: number, day: string, practice: boolean): Session => ({
+const fresh = (puzzle: string, now: number, day: string, practice: boolean, rerun = false): Session => ({
   puzzle,
   day,
   practice,
+  rerun,
   startedAt: now,
   hints: 0,
   seeded: false,
@@ -51,6 +61,7 @@ const fresh = (puzzle: string, now: number, day: string, practice: boolean): Ses
   openFile: null,
   devtoolsTab: 'console',
   editorPosition: null,
+  stash: null,
   deploy: null,
   wontfix: null,
   report: null,
@@ -80,10 +91,26 @@ export function saveSession(session: Session): void {
   }
 }
 
-export function startSession(puzzle: string, now: number, options: { day: string; practice: boolean }): Session {
-  const session = fresh(puzzle, now, options.day, options.practice);
+export function startSession(puzzle: string, now: number, options: { day: string; practice: boolean; rerun?: boolean }): Session {
+  const session = fresh(puzzle, now, options.day, options.practice, options.rerun ?? false);
   saveSession(session);
   return session;
 }
 
 export const finished = (session: Session | null): boolean => !!session && !!(session.report || session.wontfix);
+
+/** Every round this tab has that isn't finished (any incident, any day), the most recently started first. */
+export function openSessions(): Session[] {
+  const open: Session[] = [];
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (!key?.startsWith(PREFIX)) continue;
+      const session = loadSession(key.slice(PREFIX.length));
+      if (session && !finished(session)) open.push(session);
+    }
+  } catch {
+    // Storage blocked: no rounds to resume.
+  }
+  return open.sort((a, b) => b.startedAt - a.startedAt);
+}

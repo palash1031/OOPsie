@@ -73,7 +73,7 @@ export function bindMenu(scope: HTMLElement, items: MenuItem[], onSelect: (id: s
           ${soundItem()}
           ${items.map((item) => html`<li><button type="button" class="drawer-item${item.danger ? ' danger' : ''}" data-item="${item.id}">${icon(item.icon)}<span>${item.label}</span></button></li>`)}
         </ul>
-        <p class="drawer-foot">Station Localhost on-call. One incident a day, paged at 09:00.</p>
+        <p class="drawer-foot">Station Localhost on-call. One incident a day, paged at midnight.</p>
       </nav>`.value;
   };
   render();

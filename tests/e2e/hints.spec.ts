@@ -3,9 +3,13 @@
 // without moving the rest of the incident screen. (The penalty is in
 // fix-paths.spec.ts, with the grading.)
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 import { manifest } from '../../src/puzzles/comms-uplink/manifest';
 
-const PAGE = '/play/comms-uplink/';
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
+
+const PAGE = playUrl('comms-uplink');
 const OUT_OF_HINTS = 'Quack. That’s all I’ve got. Explain it to me out loud, that usually helps.';
 
 async function waitReady(page: Page) {

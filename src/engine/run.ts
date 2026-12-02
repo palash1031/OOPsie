@@ -5,7 +5,8 @@
 // Every save restarts the station (a page reload), and so does Open PR: the
 // deploy boots the station from the saved files and stored data only, so
 // console patches and hand edits to the page don't ship.
-import { gradedMsOf, loadHistory, recordShift, shiftDay, summarize, type Outcome, type ShiftRecord } from '../ui/stats';
+import { incidentFor, today } from '../puzzles/rotation';
+import { gradedMsOf, loadHistory, recordShift, summarize, type Outcome, type ShiftRecord } from '../ui/stats';
 import { initSound, play } from '../ui/sound';
 import { rankFor } from './grade';
 import { grade } from './grader';
@@ -14,7 +15,7 @@ import { mountModuleScreen, type ModuleActions } from './module';
 import { installCapture } from './devtools/capture';
 import { captureNatives } from './natives';
 import { finished, loadSession, saveSession, startSession, type Session } from './session';
-import { loadStationFiles, publishEdits } from './station';
+import { claimStation, loadStationFiles, publishEdits } from './station';
 import { tellStory } from './story';
 import type { GradeReport, HintTarget, PuzzleManifest } from './types';
 
@@ -30,6 +31,10 @@ export interface Snapshot {
 
 export interface RunningPuzzle {
   ready: boolean;
+  /** The manifest's booted(): the station is up and drawn. False if it throws. */
+  booted(): boolean;
+  /** The manifest's symptomPresent(), as the game reads it: true if it throws. */
+  symptomPresent(): boolean;
   mitigated(): boolean;
   /** Starts the deploy. The page restarts, and the report arrives on the next load. */
   openPR(): Promise<void>;
@@ -54,6 +59,39 @@ async function settle(manifest: PuzzleManifest): Promise<void> {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Starts the station in a task of its own, so an error in it is uncaught, as in a
+ * real app: the Console shows it with a link to the line that threw, and the
+ * rest of the round (the story, the duck, the fix) carries on.
+ */
+function bootStation(manifest: PuzzleManifest): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      try {
+        if (manifest.boot) manifest.boot();
+        else {
+          const station = (window as { station?: { boot?: unknown } }).station;
+          if (typeof station?.boot !== 'function') {
+            console.error('Station failed to boot: there is no station.boot(). A station file may have failed to load.');
+            return;
+          }
+          station.boot();
+        }
+      } finally {
+        resolve();
+      }
+    });
+  });
+}
+
+const safely = (read: () => boolean, fallback: boolean) => {
+  try {
+    return read();
+  } catch {
+    return fallback;
+  }
+};
+
 export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): Promise<RunningPuzzle> {
   // Before any station code runs, so the grader keeps untouched copies.
   const natives = captureNatives();
@@ -64,22 +102,20 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
 
   let session = loadSession(manifest.id);
   if (!session) {
-    // Opened directly, without coming through the station's alarm.
+    // Opened directly, without coming through the station's alarm. Only today's
+    // incident, before today has a result, counts; anything else is practice.
     const now = Date.now();
-    const day = shiftDay(now);
-    const official = (await loadHistory()).some((r) => r.day === day && !r.practice);
-    session = startSession(manifest.id, now, { day, practice: official });
+    const day = today(now);
+    const paged = incidentFor(day);
+    const todays = paged.id === manifest.id;
+    const played = (await loadHistory()).some((r) => r.day === day && !r.practice);
+    session = startSession(manifest.id, now, { day, practice: !todays || played, rerun: todays && paged.rerun });
   }
   const s = session;
   // The in-game DevTools start listening before any station code runs.
   const store = installCapture(manifest.id, s.startedAt);
-  if (!s.seeded) {
-    // A fresh station: localStorage holds only what this incident starts with.
-    localStorage.clear();
-    for (const [key, value] of Object.entries(manifest.seedStorage)) localStorage.setItem(key, value);
-    s.seeded = true;
-    saveSession(s);
-  }
+  // localStorage gets this round's station data: seeded once per round, or put back after another round had it.
+  if (!finished(s)) claimStation(s, manifest.seedStorage);
 
   let mitigated = false;
   let resolveResult!: (report: GradeReport) => void;
@@ -159,6 +195,7 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
       day: s.day,
       incident: manifest.id,
       practice: s.practice,
+      ...(s.rerun ? { rerun: true } : {}),
       outcome,
       // A shipped PR keeps the grader's rank; a won't fix gets the rubric's (Fired).
       rank: report?.rank ?? rankFor(outcome, gradedMsOf({ report, elapsedMs, hints: s.hints })),
@@ -171,7 +208,7 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
 
   const showOutcome = async (view: 'review' | 'debrief', reveal = false) => {
     const record = s.record!;
-    const summary = summarize(await loadHistory(), shiftDay(Date.now()));
+    const summary = summarize(await loadHistory(), today());
     screen.showOutcome({ manifest, record, summary }, view, {
       onDebrief: () => {
         s.view = 'debrief';
@@ -247,8 +284,9 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
 
   const screen = mountModuleScreen(document.getElementById('oopsie')!, manifest, Object.keys(originals), actions, {
     practice: s.practice,
+    rerun: s.rerun,
     store,
-    stationRoot: document.getElementById('ground-link')!,
+    stationRoot: document.getElementById(manifest.app.rootId)!,
     tab: s.devtoolsTab,
     fileText: currentText,
   });
@@ -264,26 +302,32 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
     screen.duckSay(text, meta, mood, manifest.hints.find((hint) => hint.text === text)?.show);
   }
 
+  const hook = {
+    ready: true,
+    booted: () => safely(() => manifest.booted(), false),
+    symptomPresent: () => safely(() => manifest.symptomPresent(), true),
+    mitigated: () => mitigated,
+    openPR,
+    result: () => result,
+    session: () => loadSession(manifest.id),
+    saveFile,
+  };
+
   if (finished(s)) {
     // The incident is over: show the result, and leave the station switched off.
     if (s.report) resolveResult(s.report);
     await showOutcome(s.report ? s.view : 'debrief');
-    return { ready: true, mitigated: () => mitigated, openPR, result: () => result, session: () => loadSession(manifest.id), saveFile };
+    return hook;
   }
 
   const deploy = s.deploy ? screen.startDeploy(manifest.hiddenTests.map((t) => t.name)) : null;
   deploy?.step(0, 'run');
 
-  await connectGroundStation();
+  await connectGroundStation(manifest.id);
   await publishEdits(manifest, s.edits);
   const bootedAt = Date.now();
   await loadStationFiles(manifest);
-  try {
-    manifest.boot();
-  } catch (error) {
-    // The player's code crashed the station (a thrown error, or a file that failed to load). Chrome prints the stack.
-    console.error('Station failed to boot:', error);
-  }
+  await bootStation(manifest);
 
   const edited = Object.keys(s.edits);
   if (!s.storyTold) {
@@ -356,12 +400,5 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
     setInterval(tick, WATCH_INTERVAL_MS);
   }
 
-  return {
-    ready: true,
-    mitigated: () => mitigated,
-    openPR,
-    result: () => result,
-    session: () => loadSession(manifest.id),
-    saveFile,
-  };
+  return hook;
 }

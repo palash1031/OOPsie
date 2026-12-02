@@ -120,6 +120,7 @@ kbd { font: 600 12px/1.4 var(--mono); padding: 1px 6px; border-radius: 5px; back
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; font: 13px var(--mono); white-space: nowrap; }
 .chip-green { background: #143322; color: #8FF0B4; }
 .chip-practice { background: #12304A; color: var(--cyan); font: 600 13px var(--body); border-radius: 999px; padding: 5px 12px; }
+.chip-rerun { background: #2E2A12; color: var(--yellow-light); font: 600 13px var(--body); border-radius: 999px; padding: 5px 12px; }
 .sev-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; background: rgba(42, 15, 21, 0.9); color: #FFB3B3; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sev-chip .sev { font: 700 14px var(--pixel); color: var(--red); }
 
@@ -283,6 +284,9 @@ button.callout:hover { background: #4A1420; }
 .waiting.done { color: #BFF5D3; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); }
 .waiting.done .dot { background: var(--green); }
+.waiting.open-round { flex-wrap: wrap; justify-content: center; color: #F5B8B8; }
+.waiting.open-round .dot { background: var(--red); }
+.waiting.open-round .btn-ghost { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .record { position: relative; z-index: 1; padding: 0 clamp(16px, 4vw, 48px) 28px; }
 .record-grid { max-width: 1000px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 1px; background: #24314A; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
 .record-cell { flex: 1 1 160px; display: flex; flex-direction: column; gap: 2px; padding: 16px 20px; background: rgba(10, 15, 27, 0.95); }

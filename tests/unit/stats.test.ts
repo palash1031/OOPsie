@@ -22,15 +22,17 @@ const record = (day: string, outcome: ShiftRecord['outcome'], rank: ShiftRecord[
 });
 
 describe('shift days', () => {
-  it('start at 09:00 local time', () => {
-    expect(shiftDay(new Date(2026, 10, 30, 8, 59).getTime())).toBe('2026-11-29');
-    expect(shiftDay(new Date(2026, 10, 30, 9, 0).getTime())).toBe('2026-11-30');
-    expect(shiftDay(new Date(2026, 11, 1, 0, 30).getTime())).toBe('2026-11-30');
+  it('start at midnight: a shift day is the local date', () => {
+    expect(shiftDay(new Date(2026, 10, 30, 23, 59).getTime())).toBe('2026-11-30');
+    expect(shiftDay(new Date(2026, 11, 1, 0, 0).getTime())).toBe('2026-12-01');
+    expect(shiftDay(new Date(2026, 11, 1, 0, 30).getTime())).toBe('2026-12-01');
+    expect(shiftDay(new Date(2026, 11, 1, 9, 0).getTime())).toBe('2026-12-01');
   });
 
-  it('page next at the coming 09:00', () => {
-    expect(nextPageAt(new Date(2026, 10, 30, 8, 0).getTime())).toBe(new Date(2026, 10, 30, 9, 0).getTime());
-    expect(nextPageAt(new Date(2026, 10, 30, 9, 0).getTime())).toBe(new Date(2026, 11, 1, 9, 0).getTime());
+  it('page next at the coming midnight', () => {
+    expect(nextPageAt(new Date(2026, 10, 30, 8, 0).getTime())).toBe(new Date(2026, 11, 1, 0, 0).getTime());
+    expect(nextPageAt(new Date(2026, 10, 30, 23, 59, 59).getTime())).toBe(new Date(2026, 11, 1, 0, 0).getTime());
+    expect(nextPageAt(new Date(2026, 11, 1, 0, 0).getTime())).toBe(new Date(2026, 11, 2, 0, 0).getTime());
   });
 
   it('add days across months and years', () => {

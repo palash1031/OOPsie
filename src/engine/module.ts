@@ -75,6 +75,8 @@ export interface ModuleScreen {
 
 export interface ModuleOptions {
   practice: boolean;
+  /** Mission Control reran an older incident today. */
+  rerun?: boolean;
   store: DevtoolsStore;
   /** The station app's root element, for the Elements panel. */
   stationRoot: HTMLElement;
@@ -146,7 +148,11 @@ function sourcesHtml(manifest: PuzzleManifest, files: string[]): Raw {
 
 export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, files: string[], actions: ModuleActions, options: ModuleOptions): ModuleScreen {
   const root = shadow(host, themeCss);
-  const practice: Raw | string = options.practice ? html`<span class="chip chip-practice">Practice</span>` : '';
+  const practice: Raw | string = options.practice
+    ? html`<span class="chip chip-practice">Practice</span>`
+    : options.rerun
+      ? html`<span class="chip chip-rerun">Rerun</span>`
+      : '';
   root.innerHTML = html`
     <div class="app module-app" data-health="broken">
       ${spaceHtml()}

@@ -1,5 +1,5 @@
-// Shifts, streaks and uptime. A shift day starts at 09:00 local time, when
-// Mission Control pages the day's incident.
+// Shifts, streaks and uptime. A shift day is the local date; Mission Control
+// pages at midnight. Which incident a day pages is src/puzzles/rotation.ts.
 import type { Outcome, Rank } from '../engine/grade';
 import { HINT_PENALTY_MS, RANKS, rankFor } from '../engine/grade';
 import type { GradeReport } from '../engine/types';
@@ -7,7 +7,7 @@ import { kvGet, kvSet } from './store';
 
 export type { Outcome };
 
-export const SHIFT_START_HOUR = 9;
+export const SHIFT_START_HOUR = 0;
 const HISTORY_KEY = 'history';
 const KEEP_DAYS = 400;
 
@@ -17,6 +17,8 @@ export interface ShiftRecord {
   day: string;
   incident: string;
   practice: boolean;
+  /** Paged on a day with nothing new, so Mission Control reran an older incident. Still counts. */
+  rerun?: boolean;
   outcome: Outcome;
   /** Every outcome has one: a won't fix is Fired. */
   rank: Rank;

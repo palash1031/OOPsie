@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Localhost</title>
+<!-- No favicon request: players read the Network panel and the console, so keep both free of noise. -->
+<link rel="icon" href="data:,">
+<style>
+@view-transition { navigation: auto; }
+html, body { margin: 0; background: #070A12; color-scheme: dark; }
+</style>
+</head>
+<body>
+<!-- Station Localhost. The incident in ?incident= picks the module: its app's root element
+     goes inside #oopsie, loaded from /station/<incident>/ (with your saved edits).
+     The game itself (clock, code panel, duck) lives in #oopsie's shadow root. -->
+<div id="oopsie"></div>
+<script type="module" src="/src/play/main.ts"></script>
+</body>
+</html>

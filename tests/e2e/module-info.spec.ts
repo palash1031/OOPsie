@@ -6,6 +6,10 @@
 // which stills the station and cuts straight into and out of focus, so clicks land
 // where aimed; one watches the real motion.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrlPattern } from './helpers';
+
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
 
 const MODULES = [
   { key: 'life', name: 'Life Support' },
@@ -20,12 +24,8 @@ const MODULES = [
 
 type Outcome = 'clean' | 'fixed' | 'mitigated' | 'wontfix';
 
-/** Today's shift day (it starts at 09:00), as the game stores it. */
-const todayInPage = () => {
-  const d = new Date();
-  if (d.getHours() < 9) d.setDate(d.getDate() - 1);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-};
+/** Today's shift day, as pinned for these tests (TODAY_KEY in helpers.ts). Runs in the page, so it stays self-contained. */
+const todayInPage = () => sessionStorage.getItem('oopsie:today')!;
 
 /** Seeds today's official result in the duty record, as if the shift just ended. */
 async function seedShift(page: Page, outcome: Outcome) {
@@ -225,7 +225,7 @@ test('before the round ends, only the failing module reacts; a practice run lock
   await expectOnlyFailingModuleReacts(page);
   // The failing module still goes in.
   await page.locator('#app button.callout.broken').click();
-  await page.waitForURL('**/play/comms-uplink/');
+  await page.waitForURL(playUrlPattern('comms-uplink'));
 });
 
 for (const [width, height] of [[1280, 800], [1440, 900]]) {

@@ -2,8 +2,12 @@
 // the station alarm, quacks when the station heals, and holds still for
 // reduced motion. The motion itself is CSS; these check the wiring.
 import { expect, test, type Page } from '@playwright/test';
+import { pinToday, playUrl } from './helpers';
 
-const PAGE = '/play/comms-uplink/';
+// #142 is today's incident: these tests play it on its own air date.
+test.beforeEach(({ context }) => pinToday(context));
+
+const PAGE = playUrl('comms-uplink');
 const FLAGS_OFF = JSON.stringify({ lowBandwidthComms: false, newDockingUI: false });
 
 async function waitReady(page: Page) {

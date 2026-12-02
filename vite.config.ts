@@ -27,6 +27,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: page('./index.html'),
+        // Every incident: /play/?incident=<id>.
+        play: page('./play/index.html'),
+        // #142's old address, now a redirect. Kept for one release.
         commsUplink: page('./play/comms-uplink/index.html'),
       },
     },
