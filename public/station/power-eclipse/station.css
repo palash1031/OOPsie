@@ -1,0 +1,61 @@
+/* Gridline, the Power module's screen: yellow-green on slate. The border is green while Earth has the battery's charge plan, red when it doesn't. */
+#gridline {
+  --accent: #5EE08F;
+  --volt: #C9F04B;
+  --volt-dim: #8FA64A;
+  --volt-deep: #1E270E;
+  --shadow: #AEB9FF;
+  --panel: #171E28;
+  --line: #263142;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #10151C;
+  color: #E6EBF2;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#gridline[data-status="broken"] { --accent: #FF6B6B; }
+#gridline .live { display: flex; flex-direction: column; gap: 18px; }
+#gridline h2 { margin: 0; font-size: 16px; font-weight: 700; color: #DDE6C4; }
+#gridline .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--volt-dim); }
+
+#gridline .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#gridline .title { display: flex; align-items: center; gap: 12px; }
+#gridline .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--volt-deep); fill: var(--volt); stroke: none; }
+#gridline h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: var(--volt); }
+#gridline .title p { margin: 0; font-size: 14px; color: #A0AABA; }
+#gridline .sky { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--volt-deep); color: var(--volt); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#gridline .sky::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+#gridline .sky[data-sky="eclipse"] { background: #1A1F2C; color: var(--shadow); }
+#gridline .waiting { margin: 0; color: #A0AABA; }
+
+#gridline .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#gridline .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .value { font: 600 20px 'JetBrains Mono', ui-monospace, monospace; color: var(--volt); white-space: nowrap; }
+#gridline .sub { font-size: 13px; color: #A0AABA; }
+#gridline .tile[data-next="unknown"] .value { color: #8C97A8; }
+#gridline .bar { display: block; height: 8px; margin-top: 6px; border-radius: 999px; background: #0C1016; border: 1px solid var(--line); overflow: hidden; }
+#gridline .bar-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7FA32B, var(--volt)); }
+
+#gridline .timeline,
+#gridline .plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+#gridline .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+#gridline .timeline-note { margin: 0; padding: 18px 14px; border-radius: 12px; background: #111720; border: 1px dashed #3A4658; color: #A0AABA; text-align: center; }
+#gridline .timeline[data-eclipses="none"] .timeline-note { border-color: #FF6B6B; background: #2A0F15; color: #FFC2C2; }
+#gridline .strip { position: relative; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: repeating-linear-gradient(90deg, #121A12 0 calc(20% - 1px), #263142 calc(20% - 1px) 20%); overflow: hidden; }
+#gridline .strip-now { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--volt); }
+#gridline .shadow { position: absolute; top: 4px; bottom: 4px; display: grid; place-items: center; border-radius: 6px; background: #252B45; border: 1px solid var(--shadow); color: var(--shadow); font: 700 11px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; overflow: hidden; }
+#gridline .eclipses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#gridline .eclipse { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 12px; background: #111720; border: 1px solid #202A38; font: 13px 'JetBrains Mono', ui-monospace, monospace; }
+#gridline .eclipse-id { font-weight: 700; color: var(--shadow); }
+#gridline .eclipse-time { color: #E6EBF2; }
+#gridline .eclipse-in { color: #A0AABA; }
+
+#gridline .plan-status { padding: 2px 12px; border-radius: 999px; font: 600 12px 'JetBrains Mono', ui-monospace, monospace; background: #1C2430; color: #A0AABA; }
+#gridline .plan[data-plan="confirmed"] .plan-status { background: #0F2A1C; color: #5EE08F; }
+#gridline .plan[data-plan="rejected"] .plan-status { background: #2A0F15; color: #FF8A8A; }
+#gridline .plan-text { margin: 0; font-size: 15px; color: #C9D1DE; }
