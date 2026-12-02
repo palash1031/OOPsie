@@ -17,7 +17,8 @@ import { bindMenu, navHtml } from '../ui/nav';
 import { debriefHtml, reviewHtml, wireOutcome, QUALITY_LABEL } from '../ui/outcome';
 import { initSound, play } from '../ui/sound';
 import { spaceHtml } from '../ui/space';
-import { createStation, type Station } from '../ui/station3d';
+import { createModuleInfo, moduleStatus, type ModuleIncident, type ModuleInfo } from '../ui/moduleInfo';
+import { createStation, type ModuleKey, type Station } from '../ui/station3d';
 import { addDays, formatClock, loadHistory, nextPageAt, summarize, type ShiftRecord, type StatsSummary } from '../ui/stats';
 
 /**
@@ -174,7 +175,12 @@ function renderStation(summary: StatsSummary, today: string) {
         <main class="station-main">
           <div class="station-inner">
             <section class="page-panel" aria-live="polite" data-panel></section>
-            <div class="station-wrap" data-station></div>
+            <div class="station-wrap">
+              <div class="station-frame" data-station-frame>
+                <div data-station></div>
+                <div class="module-dock" data-module-dock></div>
+              </div>
+            </div>
             <p class="caption" data-caption></p>
           </div>
         </main>
@@ -303,7 +309,31 @@ function renderStation(summary: StatsSummary, today: string) {
         </div>
       </div>`.value;
     caption.textContent = fixed ? meta.captions.repaired : meta.captions.mitigated;
-    mountStation(fixed ? { broken: null, repaired: meta.stationModule } : { broken: meta.stationModule, failure: meta.failure });
+    // Once today's official shift has shipped a PR (Clean, Fixed or Mitigated), any
+    // module can be clicked for its info. Not after a won't fix; a practice run's
+    // result never shows here (today's official record does).
+    const inspect = !record.practice && record.outcome !== 'wontfix';
+    let info: ModuleInfo | null = null;
+    const onInspect = inspect ? (key: ModuleKey) => info?.open(key) : undefined;
+    // A drag (or the keys) mid-focus hands the station back to the player, and the read goes with the focus.
+    const onRelease = inspect ? () => info?.close() : undefined;
+    mountStation(fixed
+      ? { broken: null, repaired: meta.stationModule, onInspect, onRelease }
+      : { broken: meta.stationModule, failure: meta.failure, onInspect, onRelease });
+    if (inspect) {
+      caption.insertAdjacentHTML('beforeend', html` <span class="caption-hint" data-caption-hint>Click any module to read up on it.</span>`.value);
+      // A module's status reads only the day's incident, and one incident pages a day, so today's record is the whole list.
+      const incidents: ModuleIncident[] = [{ module: meta.stationModule, number: meta.number, day: record.day, outcome: record.outcome }];
+      info = createModuleInfo({
+        dock: $(root, '[data-module-dock]'),
+        scope: $(root, '[data-station-frame]'),
+        card: (key) => station?.element.querySelector<HTMLElement>('.callout[data-key="' + key + '"]') ?? null,
+        status: (key) => moduleStatus(key, incidents, record.day),
+        focus: (key) => station?.focus(key),
+        unfocus: () => station?.unfocus(),
+      });
+      onLeave(() => info?.destroy());
+    }
     const tick = () => {
       const left = formatClock(nextPageAt(Date.now()) - Date.now());
       setClock('Next page in', left, 'gold');
@@ -318,6 +348,8 @@ function renderStation(summary: StatsSummary, today: string) {
     });
     $(panel, '[data-practice]').addEventListener('click', () => {
       clearInterval(timer);
+      info?.destroy(); // a practice run is a new round: only the failing module reacts again
+      info = null;
       alarm(true);
     });
   };

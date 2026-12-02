@@ -2,11 +2,23 @@
 // painter's sort, a slow sway so it reads as 3D, and a health callout per module.
 // The broken module glows red, pulses a beacon, and can be clicked to go in.
 //
-// Drag it (or focus it and use the arrow keys) to turn it: yaw all the way
-// round, pitch within limits. Let go mid-drag and it coasts to a stop, then the
-// sway carries on from there. A press that moves less than DRAG_PX is a click.
+// It turns freely, like a trackball: its orientation is a quaternion, so any
+// pose is reachable, upside down and rolled included. Drag to turn it about the
+// screen axis across the drag; twist round its edge to roll it. Let go mid-drag
+// and it coasts to a stop, then the sway carries on from there. The arrow keys
+// turn it, Q and E roll it, and Home or a double-click eases it back to rest.
+// A press that moves less than DRAG_PX is a click. The light rides with the
+// camera, so whichever side faces you is lit, and the station shrinks to fit
+// when a turn makes it taller or wider than the space between the cards.
 // The callout cards keep to two rows; as the station turns, each module's card
 // slides to the slot that keeps the leader lines short and uncrossed.
+//
+// Focus (module info, after a shipped shift): focus(key) turns, zooms and pans
+// the camera so that module sits whole on FOCUS_SPOT, left of the read, while the
+// other cards and leaders dim and the cards hold their slots. Each module has its
+// own tuned view (FOCUS_VIEWS). unfocus() eases back to where the player had it.
+// Grabbing the station mid-focus (a drag, the keys, Home, a double-click) lets the
+// focus go where it is and hands the player control (onRelease).
 import { html, raw, reducedMotion, wait, type Raw } from './dom';
 import { iconPath, MODULE_ICONS } from './icons';
 
@@ -39,21 +51,59 @@ const ANCHORS: Record<ModuleKey, V3> = {
 };
 
 const CX = 500, CY = 298, D = 42, F = 44 * D;
-const PITCH_DEG = 26;
-const PITCH_MIN = 6, PITCH_MAX = 50;
+/** At rest it's turned 32° and tipped 26° toward you. */
+const REST_YAW = -32, REST_PITCH = 26;
 const SWAY_DEG = 7;
 const SWAY_PERIOD_MS = 22000;
 /** The sway eases back in over this long after you let go. */
 const SWAY_RAMP_MS = 2500;
-/** Degrees per CSS pixel of drag. */
-const YAW_PER_PX = 0.4, PITCH_PER_PX = 0.22;
+/** Degrees of turn per CSS pixel of drag. */
+const TURN_PER_PX = 0.4;
+/** Twisting: a drag this far from the centre (viewBox units) starts to roll it, and from ROLL_TO it's all roll. */
+const ROLL_FROM = 170, ROLL_TO = 290;
 /** A press that moves further than this is a drag, not a click. */
-const DRAG_PX = 5;
-/** Momentum decay time constants, ms. */
-const COAST_YAW_MS = 420, COAST_PITCH_MS = 240;
+export const DRAG_PX = 5;
+/** Momentum decay time constant, ms. */
+const COAST_MS = 400;
 const MAX_SPIN = 0.9; // deg/ms
-/** Arrow keys: degrees per press. */
-const KEY_YAW = 15, KEY_PITCH = 6;
+/** Keys: degrees per press. */
+const KEY_TURN = 15;
+/** Easing time constants, ms: to where the keys sent it, and back to rest. */
+const EASE_KEY_MS = 120, EASE_HOME_MS = 200;
+/** It shrinks to stay inside this box (viewBox units), clear of the cards, however it's turned... */
+const FIT = { left: 12, right: 988, top: 80, bottom: 480 };
+/** ...at once, so it never runs into them, and grows back over about this long (ms), so a spin doesn't pump it. */
+const GROW_MS = 280;
+const RAD = Math.PI / 180;
+
+/** Focus: the module in focus is centred here (viewBox units), in the band between the card rows, left of the read. */
+const FOCUS_SPOT: readonly [number, number] = [245, 290];
+/** The read's left edge (viewBox units). theme.css pins .module-info at left 43% of the frame; the tether runs to it. */
+const READ_LEFT = 430;
+/**
+ * How each module is shown in focus: turned by yaw, then tipped toward you by pitch (degrees, as at rest, which
+ * is -32 and 26), at this zoom. Tuned so the whole module sits left of the read and between the card rows, with
+ * nothing in front of it, and the rest of the station stays clear of the panel above, the caption below, and
+ * the window's edge at 1440×900 (the narrowest margin beside the frame). It's all in viewBox units, so the fit
+ * holds at any window size (tests/unit/focus.test.ts checks it). Power is all four arrays, at both ends of the
+ * truss, so it's seen end-on along the truss and drawn smaller.
+ */
+const FOCUS_VIEWS: Record<ModuleKey, { yaw: number; pitch: number; zoom: number }> = {
+  life: { yaw: 3, pitch: 27, zoom: 1.15 },
+  water: { yaw: -99, pitch: 27, zoom: 1.15 },
+  nav: { yaw: 92, pitch: 27, zoom: 1.3 },
+  comms: { yaw: -54, pitch: 33, zoom: 1.15 },
+  power: { yaw: -90, pitch: 34, zoom: 0.75 },
+  airlock: { yaw: -72, pitch: 27, zoom: 1.3 },
+  crew: { yaw: -78, pitch: 27, zoom: 1.3 },
+  cargo: { yaw: 33, pitch: 24, zoom: 1.3 },
+};
+/** Turning into focus and back out, ms (eased in and out). */
+const FOCUS_MS = 700, UNFOCUS_MS = 600;
+/** In focus, how far the rest of the station fades toward the sky, so the module in focus stands out. */
+const FOCUS_FADE = 0.32;
+/** Time constant (ms) for zoom, pan and dimming to settle back once the player takes over mid-focus. */
+const RELEASE_MS = 150;
 
 const unit = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -68,7 +118,50 @@ const mix = (a: string, b: string, t: number) => {
   return toHex(x.map((v, i) => v + (y[i] - v) * t));
 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** In view space: it rides with the camera, so the side facing you is always lit. */
 const LIGHT = unit([-0.45, 0.8, 0.5]);
+
+// ---------- Orientation ----------
+
+/** A unit quaternion [w, x, y, z]: the turn that takes the station's own axes to the view's (x right, y up, z toward you). */
+export type Quat = [number, number, number, number];
+
+const qmul = (a: Quat, b: Quat): Quat => [
+  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+];
+const qnorm = (q: Quat): Quat => {
+  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+};
+/** The turn by |v| radians about the axis v. */
+const qexp = (v: V3): Quat => {
+  const a = Math.hypot(v[0], v[1], v[2]);
+  const s = a < 1e-9 ? 0.5 : Math.sin(a / 2) / a;
+  return qnorm([Math.cos(a / 2), v[0] * s, v[1] * s, v[2] * s]);
+};
+/** The turn q as axis × angle (radians), the short way round. */
+const qlog = (q: Quat): V3 => {
+  const sign = q[0] < 0 ? -1 : 1; // q and -q are the same turn
+  const s = Math.hypot(q[1], q[2], q[3]);
+  const k = s < 1e-9 ? 2 * sign : (2 * Math.atan2(s, Math.abs(q[0])) * sign) / s;
+  return [q[1] * k, q[2] * k, q[3] * k];
+};
+/** Applies the view-space turn v (axis × angle) to q. */
+const turn = (q: Quat, v: V3): Quat => qnorm(qmul(qexp(v), q));
+/** The view-space turn that takes a to b. */
+const between = (a: Quat, b: Quat): V3 => qlog(qmul(b, [a[0], -a[1], -a[2], -a[3]]));
+const length = (v: V3) => Math.hypot(v[0], v[1], v[2]);
+const scale = (v: V3, s: number): V3 => [v[0] * s, v[1] * s, v[2] * s];
+/** An orientation from yaw-then-pitch angles (degrees): turned about its up axis, then tipped toward you. */
+const fromAngles = (yaw: number, pitch: number): Quat => qmul(qexp([pitch * RAD, 0, 0]), qexp([0, yaw * RAD, 0]));
+const REST = fromAngles(REST_YAW, REST_PITCH);
+const smoothstep = (lo: number, hi: number, v: number) => {
+  const t = clamp((v - lo) / (hi - lo), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 function buildFaces(broken: ModuleKey | null): Face[] {
   const faces: Face[] = [];
@@ -172,25 +265,66 @@ function buildFaces(broken: ModuleKey | null): Face[] {
   return faces;
 }
 
-function camera(yawDeg: number, pitchDeg: number) {
-  const yaw = (yawDeg * Math.PI) / 180, pitch = (pitchDeg * Math.PI) / 180;
-  const cy0 = Math.cos(yaw), sy0 = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const rot = (p: V3): V3 => {
-    const x1 = p[0] * cy0 + p[2] * sy0;
-    const z1 = -p[0] * sy0 + p[2] * cy0;
-    return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp];
-  };
+/** The view of the station turned to q, drawn `zoom` times its full size (see fitZoom) and moved by `pan` (viewBox units). */
+function camera(q: Quat, zoom = 1, pan: readonly [number, number] = [0, 0]) {
+  const [w, x, y, z] = q;
+  const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - w * z), m02 = 2 * (x * z + w * y);
+  const m10 = 2 * (x * y + w * z), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - w * x);
+  const m20 = 2 * (x * z - w * y), m21 = 2 * (y * z + w * x), m22 = 1 - 2 * (x * x + y * y);
+  const rot = (p: V3): V3 => [
+    m00 * p[0] + m01 * p[1] + m02 * p[2],
+    m10 * p[0] + m11 * p[1] + m12 * p[2],
+    m20 * p[0] + m21 * p[1] + m22 * p[2],
+  ];
   const proj = (v: V3): [number, number] => {
-    const s = F / (D - v[2]);
-    return [CX + v[0] * s, CY - v[1] * s];
+    const s = (F / (D - v[2])) * zoom;
+    return [CX + v[0] * s + pan[0], CY - v[1] * s + pan[1]];
   };
-  return { rot, proj, at: (p: V3) => proj(rot(p)) };
+  /** The station's own up axis, in view space. */
+  const up: V3 = [m01, m11, m21];
+  return { rot, proj, at: (p: V3) => proj(rot(p)), up };
 }
 
-function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ModuleKey | null): string {
+/** The points that stick out furthest in some direction: enough to tell how far the station reaches on screen. */
+function outline(faces: Face[]): V3[] {
+  const all = faces.flatMap((f) => f.pts);
+  const keep = new Set<V3>();
+  const n = 240;
+  for (let i = 0; i < n; i++) {
+    const dy = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - dy * dy), a = i * 2.399963;
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    let best = all[0], far = -Infinity;
+    for (const p of all) {
+      const d = p[0] * dx + p[1] * dy + p[2] * dz;
+      if (d > far) {
+        far = d;
+        best = p;
+      }
+    }
+    keep.add(best);
+  }
+  return [...keep];
+}
+
+/** How much to shrink the station, turned to q, so it stays inside FIT: 1 when it already fits. */
+function fitZoom(q: Quat, pts: V3[]): number {
+  const { at } = camera(q);
+  let zoom = 1;
+  for (const p of pts) {
+    const [x, y] = at(p);
+    if (x < CX) zoom = Math.min(zoom, (CX - FIT.left) / (CX - x));
+    else if (x > CX) zoom = Math.min(zoom, (FIT.right - CX) / (x - CX));
+    if (y < CY) zoom = Math.min(zoom, (CY - FIT.top) / (CY - y));
+    else if (y > CY) zoom = Math.min(zoom, (FIT.bottom - CY) / (y - CY));
+  }
+  return zoom;
+}
+
+/** The faces that face the camera, lit and projected, back to front (painter's order). */
+function project(faces: Face[], cam: ReturnType<typeof camera>): { face: Face; pts: [number, number][]; fill: string }[] {
   const { rot, proj } = cam;
   const shadowTint = [14, 20, 44];
-  const drawn: { z: number; svg: string }[] = [];
+  const drawn: { z: number; face: Face; pts: [number, number][]; fill: string }[] = [];
   for (const f of faces) {
     const vs = f.pts.map(rot);
     let n = rot(f.n);
@@ -212,18 +346,55 @@ function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ModuleKey |
       const t = Math.max(0, 1 - k);
       fill = toHex(hex(f.color).map((v, i) => v * Math.min(k, 1.06) + shadowTint[i] * t));
     }
-    const pts = vs.map((v) => {
-      const p = proj(v);
-      return p[0].toFixed(1) + ',' + p[1].toFixed(1);
-    }).join(' ');
-    drawn.push({
-      z: c[2],
-      svg: '<polygon points="' + pts + '" fill="' + fill + '" stroke="' + fill + '" stroke-width="0.8" stroke-linejoin="round"' +
-        (hot && f.group === hot ? ' data-hot="1"' : '') + '/>',
-    });
+    drawn.push({ z: c[2], face: f, pts: vs.map(proj), fill });
   }
-  drawn.sort((a, b) => a.z - b.z);
-  return drawn.map((d) => d.svg).join('');
+  return drawn.sort((a, b) => a.z - b.z);
+}
+
+/** The hull as SVG. In focus, everything but the module in focus fades toward the sky by up to FOCUS_FADE, as `dim` rises. */
+function hullSvg(faces: Face[], cam: ReturnType<typeof camera>, hot: ReadonlySet<ModuleKey>, focus: ModuleKey | null = null, dim = 0): string {
+  return project(faces, cam)
+    .map(({ face, pts, fill }) => {
+      const color = focus && dim > 0.001 && face.group !== focus ? mix(fill, '#070A12', FOCUS_FADE * dim) : fill;
+      return '<polygon points="' + pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="' + color + '" stroke="' + color +
+        '" stroke-width="0.8" stroke-linejoin="round"' + (face.group && hot.has(face.group) ? ' data-hot="' + face.group + '"' : '') + '/>';
+    })
+    .join('');
+}
+
+// ---------- Focus ----------
+
+/** The station's shape, for working out focus views (colours don't matter there). */
+let shape: Face[] | null = null;
+
+/** Where focus on `key` puts the camera: turned and zoomed as FOCUS_VIEWS says, panned so the module's middle is on FOCUS_SPOT. */
+export function focusView(key: ModuleKey): { q: Quat; zoom: number; pan: [number, number] } {
+  const v = FOCUS_VIEWS[key];
+  const q = fromAngles(v.yaw, v.pitch);
+  const { at } = camera(q, v.zoom);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const f of (shape ??= buildFaces(null))) {
+    if (f.group !== key) continue;
+    for (const p of f.pts) {
+      const [x, y] = at(p);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  }
+  return { q, zoom: v.zoom, pan: [FOCUS_SPOT[0] - (x0 + x1) / 2, FOCUS_SPOT[1] - (y0 + y1) / 2] };
+}
+
+/**
+ * For tests: the station as focus on `key` draws it, back to front. Each face has its module, its outward
+ * normal in the station's own axes, and its corners in viewBox units; `anchor` is where the module's leader starts.
+ */
+export function focusDrawing(key: ModuleKey) {
+  const v = focusView(key);
+  const cam = camera(v.q, v.zoom, v.pan);
+  const faces = project((shape ??= buildFaces(null)), cam).map(({ face, pts }) => ({ group: face.group, n: face.n, pts }));
+  return { faces, anchor: cam.at(ANCHORS[key]), spot: FOCUS_SPOT, readLeft: READ_LEFT };
 }
 
 // ---------- Callout slots ----------
@@ -290,9 +461,19 @@ export interface StationOptions {
   failure?: string;
   /** A module fixed today: shown green with "Repaired". */
   repaired?: ModuleKey | null;
+  /**
+   * Called with a module's key when the player clicks any module (its callout or the
+   * module itself), to show what it is. Every callout becomes a button. With onEnter
+   * also set, the failing module still goes in.
+   */
+  onInspect?: (key: ModuleKey) => void;
   /** Called when the player clicks the failing module (its callout or the module itself). */
   onEnter?: () => void;
-  /** Starting angles, degrees: pass a previous station's view() to keep where the player left it. */
+  /** Called when the player takes the station back mid-focus (a drag, the keys, Home or a double-click): the focus has let go. */
+  onRelease?: () => void;
+  /** Starting orientation: pass a previous station's view() to keep where the player left it. */
+  orientation?: Quat;
+  /** Or starting angles, degrees: turned by yaw, then tipped toward you by pitch. Ignored when orientation is given. */
   yaw?: number;
   pitch?: number;
 }
@@ -301,26 +482,56 @@ export interface Station {
   element: HTMLElement;
   /** Flies the camera into the failing module, for the transition into it. */
   zoomIn(): Promise<void>;
-  /** The current angles, to carry over to a station that replaces this one. */
-  view(): { yaw: number; pitch: number };
+  /** Turns, zooms and pans so `key` sits on the focus spot, and dims the other cards (see focusView). From one focus to another it turns straight across. */
+  focus(key: ModuleKey): void;
+  /** Eases back to where the player had it before the focus. */
+  unfocus(): void;
+  /** The player's orientation (not a focus view), to carry over to a station that replaces this one. */
+  view(): { orientation: Quat };
   destroy(): void;
 }
 
-type Mode = 'sway' | 'drag' | 'coast' | 'ease' | 'still';
+type Mode = 'sway' | 'drag' | 'coast' | 'ease' | 'focus' | 'still';
+/** A camera: orientation, zoom, pan (viewBox units), and how far the other modules are dimmed (0 to 1). */
+interface Shot {
+  q: Quat;
+  zoom: number;
+  pan: [number, number];
+  dim: number;
+}
+
+/** Worked out once: every station has the same shape (only the colours change). */
+let outlinePts: V3[] | null = null;
 
 export function createStation(options: StationOptions): Station {
   const broken = options.broken;
   const faces = buildFaces(broken);
   const still = reducedMotion();
-  let yaw = options.yaw ?? -32;
-  let pitch = clamp(options.pitch ?? PITCH_DEG, PITCH_MIN, PITCH_MAX);
+  const carried = options.orientation !== undefined || options.yaw !== undefined || options.pitch !== undefined;
+  let q: Quat = options.orientation
+    ? qnorm(options.orientation)
+    : carried ? fromAngles(options.yaw ?? REST_YAW, options.pitch ?? REST_PITCH) : REST;
+  const pts = (outlinePts ??= outline(faces));
+  let zoom = fitZoom(q, pts);
+  // The lens frames the station: 'fit' shrinks it to fit between the card rows (as normal); 'focus' is a focus
+  // view, set by a tween into or out of it, or held there; 'release' settles back to fit after the player takes
+  // over mid-focus. Zoom, pan and dim are what it frames with right now.
+  let lens: 'fit' | 'focus' | 'release' = 'fit';
+  let pan: [number, number] = [0, 0];
+  let dim = 0;
+  let focusKey: ModuleKey | null = null;
+  /** The module that was in focus, kept bright while the rest of the station brightens back. */
+  let fading: ModuleKey | null = null;
+  /** Where the player had it before the focus, to go back to. */
+  let home: Quat | null = null;
+  let tween: { from: Shot; to: Shot; start: number; ms: number; then?: (t: number) => void } | null = null;
 
   // ----- Callout layout: each module gets the slot that keeps the leaders short.
   const anchorsAt = (cam: ReturnType<typeof camera>) => MODULES.map((m) => cam.at(ANCHORS[m.key]));
   const costs = (anchors: [number, number][]) =>
     anchors.map((a) => SLOTS.map((s) => Math.hypot(a[0] - s.sx, a[1] - elbowOf(s.row))));
   const total = (cost: number[][], slots: number[]) => slots.reduce((sum, s, i) => sum + cost[i][s], 0);
-  let slotOf = assignment(costs(anchorsAt(camera(yaw, pitch))));
+  let slotOf = assignment(costs(anchorsAt(camera(q, zoom))));
   // Where each card is drawn right now (it slides toward its slot).
   const shown = slotOf.map((s) => ({ sx: SLOTS[s].sx, row: SLOTS[s].row }));
 
@@ -340,13 +551,17 @@ export function createStation(options: StationOptions): Station {
       return html`<button type="button" class="callout broken" style="${pos}" data-key="${m.key}" data-enter>
         ${inner}<span class="callout-enter">Click to enter</span></button>`;
     }
-    return html`<div class="callout${isBroken ? ' broken' : ''}${isRepaired ? ' repaired' : ''}" style="${pos}" data-key="${m.key}">${inner}</div>`;
+    const cls = 'callout' + (isBroken ? ' broken' : '') + (isRepaired ? ' repaired' : '');
+    if (options.onInspect) {
+      return html`<button type="button" class="${cls}" style="${pos}" data-key="${m.key}" data-inspect aria-haspopup="dialog">${inner}</button>`;
+    }
+    return html`<div class="${cls}" style="${pos}" data-key="${m.key}">${inner}</div>`;
   };
 
   const failing = MODULES.find((m) => m.key === broken);
   const label = (failing
     ? 'Station Localhost in orbit. ' + failing.name + ' is failing.'
-    : 'Station Localhost in orbit. All 8 modules nominal.') + ' Drag it, or use the arrow keys, to turn it.';
+    : 'Station Localhost in orbit. All 8 modules nominal.') + ' Drag it, or use the arrow keys, to turn it; Q and E roll it; Home or a double-click sets it straight.';
 
   const element = document.createElement('div');
   element.className = 'station';
@@ -358,6 +573,7 @@ export function createStation(options: StationOptions): Station {
           <g class="lights"></g>
           ${failing ? raw('<circle class="beacon" r="44" fill="none" stroke="#FF5A5A" stroke-width="3"></circle>') : ''}
           <g class="leaders"></g>
+          <circle class="focus-ring" r="14" fill="none" stroke="#6FD3FF" stroke-width="2.5" style="display:none"></circle>
         </svg>
         <div class="callouts">${MODULES.map(card)}</div>
       </div>
@@ -368,21 +584,38 @@ export function createStation(options: StationOptions): Station {
   const lights = element.querySelector('.lights')!;
   const leaders = element.querySelector('.leaders')!;
   const beacon = element.querySelector('.beacon');
+  const ring = element.querySelector<SVGCircleElement>('.focus-ring')!;
   const stage = element.querySelector<HTMLElement>('.station-stage')!;
   const cards = MODULES.map((m) => element.querySelector<HTMLElement>('.callout[data-key="' + m.key + '"]')!);
   const written = cards.map((c) => c.getAttribute('style') || '');
   const lightPoints: [V3, string, string][] = [[[-8.45, 2.1, 0.6], '#FF5A5A', '0s'], [[8.45, 2.1, 0.6], '#3FD98A', '0.8s'], [[0, 0, 7.1], '#FFFFFF', '0.4s']];
-  const hot = options.onEnter ? broken : null;
+  // The modules a click reacts to: every one with onInspect, otherwise just the failing one.
+  const hot = new Set<ModuleKey>(options.onInspect ? MODULES.map((m) => m.key) : options.onEnter && broken ? [broken] : []);
 
-  let drawnAt = { yaw, pitch };
+  let drawnAt = q;
   let speed = 0; // deg/ms, smoothed over ~150 ms so a frame without pointer moves doesn't read as stopped
-  /** Draws the station at the current angles; `dt` (ms) moves the cards toward their slots (0 snaps them). */
+  /** Draws the station at the current orientation; `dt` (ms) moves the cards toward their slots (0 snaps them). */
   const draw = (dt: number) => {
-    if (dt > 0) speed += ((Math.abs(yaw - drawnAt.yaw) + Math.abs(pitch - drawnAt.pitch)) / dt - speed) * (1 - Math.exp(-dt / 150));
+    if (dt > 0) speed += (length(between(drawnAt, q)) / RAD / dt - speed) * (1 - Math.exp(-dt / 150));
     else speed = 0;
-    drawnAt = { yaw, pitch };
-    const cam = camera(yaw, pitch);
-    hull.innerHTML = hullSvg(faces, cam, hot);
+    drawnAt = q;
+    const fit = fitZoom(q, pts);
+    if (lens === 'fit') zoom = dt > 0 && fit > zoom ? zoom + (fit - zoom) * (1 - Math.exp(-dt / GROW_MS)) : fit;
+    else if (lens === 'release') {
+      const k = dt > 0 ? 1 - Math.exp(-dt / RELEASE_MS) : 1;
+      zoom += (fit - zoom) * k;
+      pan = [pan[0] * (1 - k), pan[1] * (1 - k)];
+      dim *= 1 - k;
+      if (Math.abs(zoom - fit) < 0.002 && Math.hypot(pan[0], pan[1]) < 0.5 && dim < 0.01) {
+        lens = 'fit';
+        zoom = fit;
+        pan = [0, 0];
+        dim = 0;
+        fading = null;
+      }
+    }
+    const cam = camera(q, zoom, pan);
+    hull.innerHTML = hullSvg(faces, cam, hot, focusKey ?? fading, dim);
     lights.innerHTML = lightPoints
       .map(([p, color, delay]) => {
         const q = cam.at(p);
@@ -390,11 +623,15 @@ export function createStation(options: StationOptions): Station {
       })
       .join('');
     const anchors = anchorsAt(cam);
-    const cost = costs(anchors);
-    const best = assignment(cost);
-    if (speed < RESHUFFLE_SPEED && total(cost, slotOf) - total(cost, best) > RESHUFFLE) slotOf = best;
+    // The cards hold their slots in and out of a focus, so they don't shuffle about while the player reads.
+    if (lens !== 'focus') {
+      const cost = costs(anchors);
+      const best = assignment(cost);
+      if (speed < RESHUFFLE_SPEED && total(cost, slotOf) - total(cost, best) > RESHUFFLE) slotOf = best;
+    }
     const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / 130);
     let lines = '';
+    let focused = '';
     MODULES.forEach((m, i) => {
       const target = SLOTS[slotOf[i]];
       const s = shown[i];
@@ -412,12 +649,29 @@ export function createStation(options: StationOptions): Station {
       const a = anchors[i];
       const edge = edgeOf(s.row), elbow = elbowOf(s.row);
       const isBroken = m.key === broken;
-      const color = isBroken ? '#FF5A5A' : m.key === options.repaired ? '#3FD98A' : '#5C7AA8';
-      lines += '<polyline points="' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' ' + s.sx.toFixed(1) + ',' + elbow.toFixed(1) + ' ' + s.sx.toFixed(1) + ',' + edge.toFixed(1) +
-        '" fill="none" stroke="' + color + '" stroke-width="1.6"' + (isBroken ? '' : ' stroke-dasharray="4 4"') + '/>' +
+      const inFocus = m.key === focusKey;
+      const color = inFocus ? '#6FD3FF' : isBroken ? '#FF5A5A' : m.key === options.repaired ? '#3FD98A' : '#5C7AA8';
+      // In focus, the module's leader drops straight to its card's row and runs along it, under the read.
+      const route: [number, number][] = inFocus ? [a, [a[0], elbow], [s.sx, elbow], [s.sx, edge]] : [a, [s.sx, elbow], [s.sx, edge]];
+      const line = '<polyline points="' + route.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="none" stroke="' + color +
+        '" stroke-width="' + (inFocus ? 2 : 1.6) + '"' + (isBroken || inFocus ? '' : ' stroke-dasharray="4 4"') + '/>' +
         '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#070A12" stroke-width="2"/>';
+      if (inFocus) focused = line;
+      else lines += dim > 0.001 ? '<g opacity="' + (1 - 0.85 * dim).toFixed(2) + '">' + line + '</g>' : line;
     });
-    leaders.innerHTML = lines;
+    // The module in focus: drawn last, ringed, and tethered to the read once it's nearly there.
+    if (focusKey) {
+      const a = cam.at(ANCHORS[focusKey]);
+      ring.setAttribute('cx', a[0].toFixed(1));
+      ring.setAttribute('cy', a[1].toFixed(1));
+      ring.style.display = '';
+      const show = Math.min(1, (dim - 0.6) / 0.4);
+      if (show > 0 && a[0] + 16 < READ_LEFT - 8) {
+        focused += '<g class="tether" opacity="' + show.toFixed(2) + '"><polyline points="' + (a[0] + 16).toFixed(1) + ',' + a[1].toFixed(1) + ' ' + (READ_LEFT - 4) + ',' +
+          a[1].toFixed(1) + '" fill="none" stroke="#6FD3FF" stroke-width="2"/><rect x="' + (READ_LEFT - 8) + '" y="' + (a[1] - 4).toFixed(1) + '" width="8" height="8" fill="#6FD3FF"/></g>';
+      }
+    } else ring.style.display = 'none';
+    leaders.innerHTML = lines + focused;
     if (beacon && broken) {
       const b = cam.at(ANCHORS[broken]);
       beacon.setAttribute('cx', b[0].toFixed(1));
@@ -426,14 +680,16 @@ export function createStation(options: StationOptions): Station {
   };
   draw(0);
 
-  // ----- Motion: sway at rest, follow the pointer, coast, ease to arrow-key targets.
+  // ----- Motion: sway at rest, follow the pointer, coast, ease to where the keys (or Home) sent it.
   let mode: Mode = still ? 'still' : 'sway';
-  let vYaw = 0, vPitch = 0;
-  const target = { yaw, pitch };
-  const sway = { anchor: yaw, start: performance.now(), dir: 1, ramp: options.yaw === undefined ? 0 : SWAY_RAMP_MS };
+  let spin: V3 = [0, 0, 0]; // angular velocity while coasting, view space, rad/ms
+  let target = q;
+  let easeMs = EASE_KEY_MS;
+  // The sway turns it a few degrees either way about its own up axis, around where it was left.
+  const sway = { anchor: q, start: performance.now(), dir: 1, ramp: carried ? SWAY_RAMP_MS : 0 };
   const resumeSway = (t: number, dir: number) => {
     mode = 'sway';
-    sway.anchor = yaw;
+    sway.anchor = q;
     sway.start = t;
     sway.dir = dir < 0 ? -1 : 1;
     sway.ramp = SWAY_RAMP_MS;
@@ -444,23 +700,34 @@ export function createStation(options: StationOptions): Station {
       const e = t - sway.start;
       const r = sway.ramp ? Math.min(1, e / sway.ramp) : 1;
       const amp = SWAY_DEG * r * r * (3 - 2 * r);
-      yaw = sway.anchor + sway.dir * amp * Math.sin((e / SWAY_PERIOD_MS) * Math.PI * 2);
+      q = qmul(sway.anchor, qexp([0, sway.dir * amp * RAD * Math.sin((e / SWAY_PERIOD_MS) * Math.PI * 2), 0]));
     } else if (mode === 'coast') {
-      yaw += vYaw * dt;
-      pitch += vPitch * dt;
-      if (pitch <= PITCH_MIN || pitch >= PITCH_MAX) vPitch = 0;
-      pitch = clamp(pitch, PITCH_MIN, PITCH_MAX);
-      vYaw *= Math.exp(-dt / COAST_YAW_MS);
-      vPitch *= Math.exp(-dt / COAST_PITCH_MS);
-      if (Math.abs(vYaw) < 0.0004 && Math.abs(vPitch) < 0.0004) resumeSway(t, vYaw);
+      q = turn(q, scale(spin, dt));
+      spin = scale(spin, Math.exp(-dt / COAST_MS));
+      if (length(spin) < 0.0004 * RAD) {
+        // Sway on in the direction it was spinning about its own up axis.
+        const up = camera(q).up;
+        resumeSway(t, spin[0] * up[0] + spin[1] * up[1] + spin[2] * up[2]);
+      }
     } else if (mode === 'ease') {
-      const k = 1 - Math.exp(-dt / 120);
-      yaw += (target.yaw - yaw) * k;
-      pitch += (target.pitch - pitch) * k;
-      if (Math.abs(target.yaw - yaw) < 0.05 && Math.abs(target.pitch - pitch) < 0.05) {
-        yaw = target.yaw;
-        pitch = target.pitch;
+      const left = between(q, target);
+      if (length(left) < 0.05 * RAD) {
+        q = target;
         resumeSway(t, 1);
+      } else q = turn(q, scale(left, 1 - Math.exp(-dt / easeMs)));
+    } else if (mode === 'focus' && tween) {
+      // Into a focus view or back out of it: turned the short way round, eased in and out.
+      const { from, to } = tween;
+      const k = Math.max(0, Math.min(1, (t - tween.start) / tween.ms));
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+      q = k < 1 ? turn(from.q, scale(between(from.q, to.q), e)) : to.q;
+      zoom = from.zoom + (to.zoom - from.zoom) * e;
+      pan = [from.pan[0] + (to.pan[0] - from.pan[0]) * e, from.pan[1] + (to.pan[1] - from.pan[1]) * e];
+      dim = from.dim + (to.dim - from.dim) * e;
+      if (k >= 1) {
+        const then = tween.then;
+        tween = null;
+        then?.(t);
       }
     }
   };
@@ -474,6 +741,10 @@ export function createStation(options: StationOptions): Station {
       return;
     }
     if (mode === 'sway' && t - last < 40) return; // ~25 fps is plenty for the slow sway
+    if (mode === 'focus' && !tween) {
+      last = t; // held in focus: nothing moves until the player does something
+      return;
+    }
     const dt = Math.min(64, t - last);
     last = t;
     step(t, dt);
@@ -489,11 +760,105 @@ export function createStation(options: StationOptions): Station {
   };
   if (!still) frame = requestAnimationFrame(loop);
 
-  // ----- Pointer: drag to turn; a press that doesn't move is a click.
+  // ----- Focus: turn a module onto the focus spot, and back.
   let zooming = false;
+  const markFocus = () => {
+    element.classList.toggle('focusing', !!focusKey);
+    if (focusKey) element.dataset.focus = focusKey;
+    else delete element.dataset.focus;
+    MODULES.forEach((m, i) => cards[i].classList.toggle('in-focus', m.key === focusKey));
+  };
+  const shot = (): Shot => ({ q, zoom, pan, dim });
+  /** Cuts straight to a shot (reduced motion), or eases there. */
+  const moveTo = (to: Shot, ms: number, then?: (t: number) => void) => {
+    if (still) {
+      ({ q, zoom, pan, dim } = to);
+      tween = null;
+      then?.(performance.now());
+      redraw();
+      return;
+    }
+    tween = { from: shot(), to, start: performance.now(), ms, then };
+    mode = 'focus';
+  };
+  const focus = (key: ModuleKey) => {
+    if (zooming || key === focusKey) return;
+    home ??= q; // from one focus to another, closing still goes back to where the player had it
+    focusKey = key;
+    fading = null;
+    lens = 'focus';
+    markFocus();
+    moveTo({ ...focusView(key), dim: 1 }, FOCUS_MS);
+  };
+  const unfocus = () => {
+    if (!focusKey) return;
+    fading = focusKey;
+    focusKey = null;
+    markFocus();
+    const back = home ?? q;
+    moveTo({ q: back, zoom: fitZoom(back, pts), pan: [0, 0], dim: 0 }, UNFOCUS_MS, (t) => {
+      home = null;
+      fading = null;
+      lens = 'fit';
+      if (!still) resumeSway(t, 1);
+    });
+  };
+  /** The player grabbed the station in or on its way out of a focus: let go where it is and hand them control. */
+  const letGo = () => {
+    if (lens !== 'focus') return;
+    const had = focusKey;
+    tween = null;
+    fading = focusKey ?? fading;
+    focusKey = null;
+    home = null;
+    markFocus();
+    if (still) {
+      lens = 'fit';
+      pan = [0, 0];
+      dim = 0;
+      fading = null;
+      redraw();
+    } else {
+      lens = 'release'; // zoom, pan and dim settle back as it draws (see draw)
+      if (mode === 'focus') resumeSway(performance.now(), 1);
+    }
+    if (had) options.onRelease?.();
+  };
+
+  // ----- Pointer: drag to turn; a press that doesn't move is a click.
   let gesture: { id: number; x0: number; y0: number; x: number; y: number; hot: boolean; dragging: boolean; samples: [number, number, number][] } | null = null;
   let swallowClick = false;
-  const isHot = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-hot]');
+  /** The module whose face is under the pointer, if a click on it does something. */
+  const hotKey = (target: EventTarget | null) =>
+    target instanceof Element ? ((target.closest('[data-hot]')?.getAttribute('data-hot') as ModuleKey | undefined) ?? null) : null;
+  const isHot = (target: EventTarget | null) => !!hotKey(target);
+  /** A click on a module, its face or its callout: the failing one goes in (onEnter), any other shows its info. */
+  const clickModule = (key: ModuleKey) => {
+    if (zooming) return;
+    if (key === broken && options.onEnter) options.onEnter();
+    else options.onInspect?.(key);
+  };
+  // Trackball: where the station's centre is on screen, and viewBox units per CSS px, measured as a drag starts.
+  let ball = { x: 0, y: 0, unit: 1 };
+  let dragEndedAt = -Infinity;
+  /** The turn for a pointer move from (x0, y0) to (x1, y1), CSS px: about the screen axis across the move, except
+   *  that far out from the centre, the part of the move that circles it rolls the station instead. */
+  const dragTurn = (x0: number, y0: number, x1: number, y1: number): V3 => {
+    let dx = x1 - x0, dy = y1 - y0;
+    // Measured at the middle of the move, so moving straight back undoes it exactly.
+    const rx = (x0 + x1) / 2 - ball.x, ry = (y0 + y1) / 2 - ball.y;
+    const r = Math.hypot(rx, ry);
+    const w = r ? smoothstep(ROLL_FROM, ROLL_TO, r * ball.unit) : 0;
+    let roll = 0;
+    if (w > 0) {
+      const around = (rx * dy - ry * dx) / r; // px, clockwise on screen
+      roll = (-w * around) / r;
+      dx += (w * around * ry) / r;
+      dy -= (w * around * rx) / r;
+    }
+    const k = TURN_PER_PX * RAD;
+    return [dy * k, dx * k, roll];
+  };
 
   element.addEventListener('pointerdown', (event) => {
     if (zooming || event.button !== 0 || !event.isPrimary) return;
@@ -507,14 +872,16 @@ export function createStation(options: StationOptions): Station {
       gesture.dragging = true;
       element.setPointerCapture(event.pointerId);
       element.classList.add('dragging');
+      letGo();
       if (mode !== 'still') mode = 'drag';
+      const box = svg.getBoundingClientRect();
+      ball = { x: box.left + (box.width * CX) / 1000, y: box.top + (box.height * CY) / 560, unit: 1000 / (box.width || 1000) };
     }
-    yaw += (event.clientX - gesture.x) * YAW_PER_PX;
-    pitch = clamp(pitch + (event.clientY - gesture.y) * PITCH_PER_PX, PITCH_MIN, PITCH_MAX);
+    q = turn(q, dragTurn(gesture.x, gesture.y, event.clientX, event.clientY));
     gesture.x = event.clientX;
     gesture.y = event.clientY;
     const t = event.timeStamp;
-    gesture.samples.push([t, yaw, pitch]);
+    gesture.samples.push([t, event.clientX, event.clientY]);
     while (gesture.samples.length > 2 && t - gesture.samples[0][0] > 90) gesture.samples.shift();
     redraw();
   });
@@ -523,24 +890,25 @@ export function createStation(options: StationOptions): Station {
     const g = gesture;
     gesture = null;
     if (!g.dragging) {
-      // A click on the failing module itself (the callout button has its own click handler).
-      if (!cancelled && g.hot && isHot(event.target) && options.onEnter && !zooming) options.onEnter();
+      // A click on a module itself (the callout buttons have their own click handler).
+      const key = hotKey(event.target);
+      if (!cancelled && g.hot && key) clickModule(key);
       return;
     }
     element.classList.remove('dragging');
     if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
     swallowClick = true; // the click that follows a drag doesn't count, wherever it lands
     setTimeout(() => (swallowClick = false), 0);
+    dragEndedAt = performance.now();
     if (still) return;
-    // Fling: the speed over the last ~90 ms, unless the pointer had stopped.
+    // Fling: the pointer's speed over the last ~90 ms, as a spin, unless the pointer had stopped.
     const s = g.samples;
     const first = s[0], end = s[s.length - 1];
+    spin = [0, 0, 0];
     if (first && end && end[0] > first[0] && event.timeStamp - end[0] < 60) {
-      vYaw = clamp((end[1] - first[1]) / (end[0] - first[0]), -MAX_SPIN, MAX_SPIN);
-      vPitch = clamp((end[2] - first[2]) / (end[0] - first[0]), -MAX_SPIN / 3, MAX_SPIN / 3);
-    } else {
-      vYaw = 0;
-      vPitch = 0;
+      spin = scale(dragTurn(first[1], first[2], end[1], end[2]), 1 / (end[0] - first[0]));
+      const rate = length(spin);
+      if (rate > MAX_SPIN * RAD) spin = scale(spin, (MAX_SPIN * RAD) / rate);
     }
     mode = 'coast';
   };
@@ -556,31 +924,58 @@ export function createStation(options: StationOptions): Station {
     },
     true,
   );
-  if (options.onEnter) {
-    const enter = options.onEnter;
-    element.querySelector('[data-enter]')?.addEventListener('click', () => {
-      if (!zooming) enter();
-    });
-  }
+  // The callout buttons. A click that ends a drag never gets here (it's swallowed above).
+  element.querySelector('.callouts')!.addEventListener('click', (event) => {
+    const card = (event.target as Element).closest<HTMLElement>('button.callout');
+    if (card) clickModule(card.dataset.key as ModuleKey);
+  });
 
-  // ----- Keyboard: arrows turn it while it has focus.
-  svg.addEventListener('keydown', (event) => {
-    const turn: Record<string, [number, number]> = { ArrowLeft: [-KEY_YAW, 0], ArrowRight: [KEY_YAW, 0], ArrowUp: [0, -KEY_PITCH], ArrowDown: [0, KEY_PITCH] };
-    const by = turn[event.key];
-    if (!by || zooming) return;
-    event.preventDefault();
+  // ----- Back to rest: Home, or a double-click anywhere but a button.
+  const goHome = () => {
+    if (zooming) return;
+    letGo();
     if (still) {
-      yaw += by[0];
-      pitch = clamp(pitch + by[1], PITCH_MIN, PITCH_MAX);
+      q = REST;
       redraw();
       return;
     }
-    if (mode !== 'ease') {
-      target.yaw = yaw;
-      target.pitch = pitch;
+    target = REST;
+    easeMs = EASE_HOME_MS;
+    mode = 'ease';
+  };
+  element.addEventListener('dblclick', (event) => {
+    if (gesture || performance.now() - dragEndedAt < 350) return; // a double-click, not two quick drags
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    if (hotKey(event.target)) return; // two clicks on a module that reacts to clicks: they did what clicks do there
+    event.preventDefault();
+    goHome();
+  });
+
+  // ----- Keyboard, while it has focus: arrows turn it as if dragged that way; Q and E (or Shift+←/→) roll it.
+  const K = KEY_TURN * RAD;
+  const KEYS: Record<string, V3> = {
+    ArrowLeft: [0, -K, 0], ArrowRight: [0, K, 0], ArrowUp: [-K, 0, 0], ArrowDown: [K, 0, 0],
+    q: [0, 0, K], e: [0, 0, -K], 'Shift+ArrowLeft': [0, 0, K], 'Shift+ArrowRight': [0, 0, -K],
+  };
+  svg.addEventListener('keydown', (event) => {
+    if (zooming || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Home') {
+      event.preventDefault();
+      goHome();
+      return;
     }
-    target.yaw += by[0];
-    target.pitch = clamp(target.pitch + by[1], PITCH_MIN, PITCH_MAX);
+    const key = event.key.length === 1 ? event.key.toLowerCase() : (event.shiftKey ? 'Shift+' : '') + event.key;
+    const by = KEYS[key] ?? KEYS[event.key];
+    if (!by) return;
+    event.preventDefault();
+    letGo();
+    if (still) {
+      q = turn(q, by);
+      redraw();
+      return;
+    }
+    target = turn(mode === 'ease' ? target : q, by);
+    easeMs = EASE_KEY_MS;
     mode = 'ease';
   });
 
@@ -588,14 +983,18 @@ export function createStation(options: StationOptions): Station {
     element,
     async zoomIn() {
       zooming = true;
+      cancelAnimationFrame(frame); // hold still, so the module stays where the camera flies
+      cancelAnimationFrame(pending);
       if (broken) {
-        const b = camera(yaw, pitch).at(ANCHORS[broken]);
+        const b = camera(drawnAt, zoom, pan).at(ANCHORS[broken]);
         stage.style.transformOrigin = (b[0] / 10).toFixed(1) + '% ' + ((b[1] / 560) * 100).toFixed(1) + '%';
       }
       stage.classList.add('zooming');
       await wait(reducedMotion() ? 0 : 650);
     },
-    view: () => ({ yaw, pitch }),
+    focus,
+    unfocus,
+    view: () => ({ orientation: [...(home ?? q)] as Quat }),
     destroy() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(pending);
