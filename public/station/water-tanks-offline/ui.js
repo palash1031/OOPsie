@@ -18,7 +18,7 @@ station.ui = {
           '<svg class="badge" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c7 9 12 16 12 22a12 12 0 0 1-24 0c0-6 5-13 12-22z"/><path d="M18 30a6 6 0 0 0 6 6"/></svg>' +
           '<div><h1>Reclaim</h1><p>Water Recycling, Station Localhost</p></div>' +
         '</div>' +
-        '<p class="loop">Water loop 93% recovered</p>' +
+        '<p class="loop"></p>' +
       '</header>' +
       '<section class="tanks"></section>' +
       '<section class="schedule"></section>' +
@@ -29,6 +29,9 @@ station.ui = {
   render() {
     const water = station.water;
     const { tanks, crew } = station.config.water;
+
+    // The loop's figure comes with the tank readings: no readings, no figure.
+    this.root.querySelector('.loop').textContent = water.recovered === null ? 'Water loop —' : 'Water loop ' + water.recovered + '% recovered';
 
     const tankState = water.levels ? 'ok' : this.errors.tanks ? 'unreachable' : 'reading';
     const tiles = this.root.querySelector('.tanks');

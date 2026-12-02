@@ -9,7 +9,7 @@ ground.incident('water-tanks-offline', {
       { id: 'brine', litres: 38, capacity: 120 },
     ];
     g.accept('tanks', 'levels', { tanks });
-    return g.json(200, { tanks });
+    return g.json(200, { loop: { recovered: 93 }, tanks });
   },
 
   'GET /api/water/filters/next': (req, g) => {

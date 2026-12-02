@@ -3,16 +3,19 @@
 station.water = {
   /** Tank levels from Earth, by tank id: { litres, capacity }. Null until they arrive. */
   levels: null,
+  /** How much of the water loop's water is recovered, in percent, from the same sensors. Null until it arrives. */
+  recovered: null,
   /** The next filter change Earth has planned: { filter, due }. */
   schedule: null,
   /** Cups waiting at the dispenser, first come first served: { id, crew, drink, ml, status }. */
   queue: [],
 
-  // The tanks' levels, from Earth.
+  // The tanks' levels and the loop's recovery, from Earth.
   async loadTanks() {
     const response = await fetch(station.config.water.api + '/tanks');
     if (!response.ok) throw await this.failure('tank readings unavailable', response);
-    const { tanks } = await response.json();
+    const { loop, tanks } = await response.json();
+    this.recovered = loop.recovered;
     this.levels = Object.fromEntries(tanks.map((tank) => [tank.id, tank]));
   },
 
