@@ -16,7 +16,7 @@ import { captureNatives } from './natives';
 import { finished, loadSession, saveSession, startSession, type Session } from './session';
 import { loadStationFiles, publishEdits } from './station';
 import { tellStory } from './story';
-import type { GradeReport, PuzzleManifest } from './types';
+import type { GradeReport, HintTarget, PuzzleManifest } from './types';
 
 const WATCH_INTERVAL_MS = 250;
 /** How long a deployed station gets to clear the symptom before the hidden checks run. */
@@ -95,10 +95,10 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
   });
   const done = () => Boolean(s.report || s.deploy || s.wontfix);
 
-  const say = (text: string, meta = '', mood: 'calm' | 'panic' | 'happy' = 'calm') => {
+  const say = (text: string, meta = '', mood: 'calm' | 'panic' | 'happy' = 'calm', show?: HintTarget) => {
     s.duckLine = { text, meta, mood };
     saveSession(s);
-    screen.duckSay(text, meta, mood);
+    screen.duckSay(text, meta, mood, show);
   };
 
   const askDuck = () => {
@@ -111,8 +111,9 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
     s.hints += 1;
     play('quack');
     screen.setHints(s.hints, manifest.hints.length);
-    say(hint, 'Hint ' + s.hints + ' of ' + manifest.hints.length + ' · added 1:00 to your time');
-    log('%c🦆 ' + hint, 'color: #FFD23F; font-weight: 600');
+    say(hint.text, 'Hint ' + s.hints + ' of ' + manifest.hints.length + ' · added 1:00 to your time', 'calm', hint.show);
+    // Plain text in the Console: the bubble has the "Show me" button.
+    log('%c🦆 ' + hint.text, 'color: #FFD23F; font-weight: 600');
   };
 
   const rememberEditor = async () => {
@@ -249,6 +250,7 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
     store,
     stationRoot: document.getElementById('ground-link')!,
     tab: s.devtoolsTab,
+    fileText: currentText,
   });
   (window as unknown as { duck: () => string }).duck = () => {
     askDuck();
@@ -256,7 +258,11 @@ export async function runPuzzle(manifest: PuzzleManifest, snapshot: Snapshot): P
   };
   screen.setHints(s.hints, manifest.hints.length);
   screen.setClock(Date.now() - s.startedAt);
-  if (s.duckLine) screen.duckSay(s.duckLine.text, s.duckLine.meta, s.duckLine.mood);
+  if (s.duckLine) {
+    // If the last line was a hint, its "Show me" button comes back with it.
+    const { text, meta, mood } = s.duckLine;
+    screen.duckSay(text, meta, mood, manifest.hints.find((hint) => hint.text === text)?.show);
+  }
 
   if (finished(s)) {
     // The incident is over: show the result, and leave the station switched off.

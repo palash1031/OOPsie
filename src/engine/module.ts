@@ -19,7 +19,8 @@ import { mountConsole, type Panel } from './devtools/consolePanel';
 import { mountElements } from './devtools/elementsPanel';
 import { mountNetwork } from './devtools/networkPanel';
 import type { CodeEditor, DiffSummary } from './editor';
-import type { CheckResult, PuzzleManifest } from './types';
+import { functionSpans } from './extract';
+import type { CheckResult, HintTarget, PuzzleManifest } from './types';
 
 export type DevtoolsTab = 'elements' | 'console' | 'sources' | 'network' | 'application';
 const TABS: { id: DevtoolsTab; label: string }[] = [
@@ -60,7 +61,8 @@ export interface Deploy {
 export interface ModuleScreen {
   setClock(ms: number): void;
   setHealed(healed: boolean): void;
-  duckSay(text: string, meta?: string, mood?: DuckMood): void;
+  /** The duck says a line. With `show` (a hint's target), the bubble gets a "Show me" button that goes there. */
+  duckSay(text: string, meta?: string, mood?: DuckMood, show?: HintTarget): void;
   setHints(used: number, total: number): void;
   notify(text: string): void;
   setFiles(marks: FileMarks): void;
@@ -77,10 +79,39 @@ export interface ModuleOptions {
   /** The station app's root element, for the Elements panel. */
   stationRoot: HTMLElement;
   tab: DevtoolsTab;
+  /** A station file's current text (unsaved edits included), so a hint can find a function in it. */
+  fileText(file: string): string;
 }
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const extOf = (file: string) => file.split('.').pop() ?? '';
+
+/** The line station function `fn` starts on in `source`, or null. Falls back to a text search if the file doesn't parse. */
+function functionLine(source: string, fn: string): number | null {
+  try {
+    const span = functionSpans(source).find((s) => s.path === fn);
+    if (span) return source.slice(0, span.start).split('\n').length;
+  } catch {
+    // The player's edit doesn't parse (yet).
+  }
+  const name = fn.split('.').pop()!;
+  const index = source.split('\n').findIndex((line) => line.includes(name));
+  return index < 0 ? null : index + 1;
+}
+
+/** What a hint's "Show me" button says it opens: "Network › uplink", "Sources › config.js › loadConfig()". */
+function showMeLabel(target: HintTarget): string {
+  switch (target.panel) {
+    case 'network':
+      return 'Network › ' + (target.request.split('/').pop() || target.request);
+    case 'sources':
+      return 'Sources › ' + target.file + (target.fn ? ' › ' + target.fn.split('.').pop() + '()' : '');
+    case 'application':
+      return 'Application' + (target.key ? ' › ' + target.key : '');
+    default:
+      return target.panel[0].toUpperCase() + target.panel.slice(1);
+  }
+}
 
 function sourcesHtml(manifest: PuzzleManifest, files: string[]): Raw {
   return html`
@@ -137,7 +168,10 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
               <div class="duck-sprite float" data-duck>${duckSvg('calm')}</div>
               <div class="bubble" role="status">
                 <p class="bubble-text" data-bubble-text>${manifest.duck.intro}</p>
-                <p class="bubble-meta" data-bubble-meta>Saving a file restarts the station. Console changes don’t survive a restart.</p>
+                <div class="bubble-foot" data-bubble-foot>
+                  <button type="button" class="bubble-show" data-bubble-show hidden><span>Show me</span><span class="bubble-show-where" data-bubble-where></span>${iconPath('M5 12h14M13 6l6 6-6 6', 16, 2.4)}</button>
+                  <p class="bubble-meta" data-bubble-meta>Saving a file restarts the station. Console changes don’t survive a restart.</p>
+                </div>
               </div>
             </div>
           </section>
@@ -182,6 +216,9 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
   const bubble = $(root, '.bubble');
   const bubbleText = $(root, '[data-bubble-text]');
   const bubbleMeta = $(root, '[data-bubble-meta]');
+  const bubbleFoot = $(root, '[data-bubble-foot]');
+  const showButton = $<HTMLButtonElement>(root, '[data-bubble-show]');
+  const showWhere = $(root, '[data-bubble-where]');
   const duck = $(root, '[data-duck]');
   const path = $(root, '[data-path]');
   const resetButton = $<HTMLButtonElement>(root, '[data-reset]');
@@ -357,6 +394,39 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
     }
   });
 
+  // ---------- The duck's "Show me" (a hint's jump into DevTools) ----------
+  // Resolved on click, through the same entry points as the Console's links.
+  let showTarget: HintTarget | undefined;
+  const showMe = (target: HintTarget) => {
+    switch (target.panel) {
+      case 'network': {
+        showTab('network');
+        const newest = options.store.network.findLast((entry) => entry.path === target.request);
+        if (newest) network?.select(newest.id);
+        break;
+      }
+      case 'sources': {
+        showTab('sources');
+        const line = target.fn ? functionLine(options.fileText(target.file), target.fn) : null;
+        actions.onOpenFile(target.file, line ?? undefined);
+        break;
+      }
+      case 'application': {
+        showTab('application');
+        const storage = panelFor('application') as (Panel & { select?(key: string): void }) | null;
+        if (target.key) storage?.select?.(target.key);
+        break;
+      }
+      default:
+        showTab(target.panel);
+    }
+  };
+  showButton.addEventListener('click', () => {
+    if (!showTarget) return;
+    play('tap');
+    showMe(showTarget);
+  });
+
   bindMenu(screen, [
     { id: 'leave', label: 'Back to the station', icon: 'back' },
     { id: 'wontfix', label: 'Close as won’t fix', icon: 'flag', danger: true },
@@ -375,9 +445,13 @@ export function mountModuleScreen(host: HTMLElement, manifest: PuzzleManifest, f
       prNote.className = 'pr-note' + (value ? ' ok' : '');
       prNote.textContent = prNoteText();
     },
-    duckSay(text, meta = '', mood = 'calm') {
+    duckSay(text, meta = '', mood = 'calm', show) {
       bubbleMeta.textContent = meta;
       bubbleMeta.hidden = !meta;
+      showTarget = show;
+      showButton.hidden = !show;
+      showWhere.textContent = show ? showMeLabel(show) : '';
+      bubbleFoot.hidden = !meta && !show;
       duck.innerHTML = duckSvg(mood).value;
       // A line said while the screen mounts is run.ts restoring the last one after a restart: show it, don't say it again.
       speak(duck, bubbleText, text, mood, mounting);

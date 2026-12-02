@@ -284,20 +284,21 @@ test.describe('editing', () => {
 });
 
 test.describe('rounds', () => {
-  test('each duck hint adds a minute to the graded time', async ({ page }) => {
+  test('each duck hint adds a minute to the graded time, and asking past the last one adds nothing', async ({ page }) => {
     await boot(page);
+    // All five hints, then once more: the duck is out of hints, so that one's free.
     await page.evaluate((flags) => {
-      window.duck();
-      window.duck();
+      for (let i = 0; i < 6; i++) window.duck();
       localStorage.setItem('station.flags', flags);
     }, FLAGS_OFF);
     await reload(page);
     await waitMitigated(page);
     const report = await openPR(page);
-    expect(report.time.hints).toBe(2);
-    expect(report.time.gradedMs).toBeGreaterThanOrEqual(120_000);
+    expect(report.time.hints).toBe(5);
+    expect(report.time.gradedMs - report.time.elapsedMs).toBe(5 * 60_000);
     expect(report.quality).toBe('clean');
-    expect(report.rank).toBe('Staff');
+    // Clean in 5 to 10 minutes of graded time: the five hints alone cost a band.
+    expect(report.rank).toBe('Senior');
   });
 
   test('the result survives a reload, and a new tab starts a fresh round with the original files', async ({ page, context }) => {
