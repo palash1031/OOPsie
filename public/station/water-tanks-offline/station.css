@@ -1,0 +1,49 @@
+/* Reclaim, the Water Recycling module's screen: blue tanks on slate. The border is green while every part of Reclaim reaches Earth, red when not. */
+#reclaim {
+  --accent: #5EE08F;
+  --water: #4FB3FF;
+  --water-deep: #0D2236;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  border: 2px solid var(--accent);
+  background: #0E1522;
+  color: #E8ECF4;
+  font: 16px/1.5 'Chakra Petch', system-ui, sans-serif;
+  transition: border-color 0.6s ease;
+}
+#reclaim[data-status="broken"] { --accent: #FF6B6B; }
+#reclaim h2 { margin: 0; font-size: 16px; font-weight: 700; color: #CFE6FF; }
+#reclaim .label { font: 600 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: #6F9BC4; }
+
+#reclaim .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#reclaim .title { display: flex; align-items: center; gap: 12px; }
+#reclaim .badge { width: 48px; height: 48px; padding: 8px; box-sizing: border-box; border-radius: 14px; background: var(--water-deep); fill: none; stroke: var(--water); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#reclaim h1 { margin: 0; font: 400 32px/1.05 'Pixelify Sans', system-ui, sans-serif; color: #DDF0FF; }
+#reclaim .title p { margin: 0; font-size: 14px; color: #A3ADC2; }
+#reclaim .loop { margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--water-deep); color: var(--water); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+
+#reclaim .tanks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#reclaim .tank { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; border-radius: 16px; background: #121C2C; border: 1px solid #22324A; }
+#reclaim .tank-glass { position: relative; width: 46px; height: 86px; border-radius: 10px; border: 2px solid #3A5A80; background: #0A111C; overflow: hidden; }
+#reclaim .tank-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, #2B7FD0, var(--water)); }
+#reclaim .tank[data-tank="grey"] .tank-fill { background: linear-gradient(to top, #5B6B80, #8A9BB0); }
+#reclaim .tank[data-tank="brine"] .tank-fill { background: linear-gradient(to top, #7A6A3A, #B8A46A); }
+#reclaim .tank-name { font-weight: 700; font-size: 14px; }
+#reclaim .tank-level { font: 12px 'JetBrains Mono', ui-monospace, monospace; color: #A3ADC2; }
+#reclaim .tanks[data-state="unreachable"] .tank { border-color: #6B2A33; }
+#reclaim .tanks[data-state="unreachable"] .tank-level { color: #FF8A8A; }
+
+#reclaim .schedule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 10px 14px; border-radius: 12px; background: var(--water-deep); color: #9FB3D9; font-size: 14px; }
+#reclaim .schedule strong { font: 600 16px 'JetBrains Mono', ui-monospace, monospace; color: #DDF0FF; }
+
+#reclaim .dispenser { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #121C2C; border: 1px solid #22324A; }
+#reclaim .panel-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#reclaim .dispenser .state { padding: 3px 12px; border-radius: 999px; background: var(--water-deep); color: var(--water); font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+#reclaim .dispenser[data-state="ready"] .state { color: #5EE08F; }
+#reclaim .dispenser[data-state="offline"] .state { background: #3A1820; color: #FF8A8A; }
+#reclaim .queue { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font: 13px 'JetBrains Mono', ui-monospace, monospace; color: #C9D1E0; }
+#reclaim .queue li { padding: 8px 12px; border-radius: 10px; background: #0E1624; border: 1px solid #22324A; }
+#reclaim .queue li[data-status="poured"] .verdict { color: #5EE08F; }
