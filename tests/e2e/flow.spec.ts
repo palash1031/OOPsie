@@ -75,6 +75,7 @@ test('a shipped fix shows the review, then the debrief, and lands on the duty re
   await expect(page.locator('#oopsie .matrix-cell.you')).toContainText('Principal');
   await expect(page.locator('#oopsie .trail-step.yours .trail-title')).toHaveText('Root cause');
   await expect(page.locator('#oopsie .share-text')).toContainText('SEV-2 Comms  Principal');
+  await expect(page.locator('#oopsie .share-text')).toHaveText(/Duck ×\d+\s+https:\/\/oopsie-daily\.netlify\.app$/);
 
   await page.locator('#oopsie [data-station]').first().click();
   await page.waitForURL('**/#/station');
