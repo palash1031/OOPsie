@@ -725,6 +725,85 @@ li.fail .step-icon { border: 0; background: #2A0F15; color: #FF8A8A; }
 .waiting.fired { color: #FFC4C4; }
 .waiting.fired .dot { background: var(--red); }
 
+/* ---------- Module info (src/ui/moduleInfo.ts, copy in modules.ts) ----------
+   After a shipped shift every module on the station is a button (its hull and its
+   card). Clicking one focuses it (station3d.ts): the station turns and zooms so the
+   module sits on a fixed spot on the left, the other cards and leaders dim, and the
+   compact read pops in beside it as the turn lands (--mi-delay). The read's box
+   matches station3d.ts: left 43% is READ_LEFT (430 of 1000, where the tether ends),
+   and 20% to 81% of the height keeps it inside the leader runs along the card rows
+   (96.8 and 463.2 of 560), so it never covers a card, the module or its leader. With
+   reduced motion the station cuts straight there and the read just appears. Hovering
+   a module's hull lights its card (.mi-lit); the open module's card has aria-expanded. */
+.station-frame { position: relative; }
+.module-dock { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.module-info {
+  --mi-tone: var(--green);
+  --mi-tone-bg: #0F2A1C;
+  --mi-delay: 0.46s;
+  position: absolute;
+  left: 43%;
+  top: 20%;
+  width: 54%;
+  max-height: 61%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2A3854 transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px 13px;
+  background: rgba(10, 15, 27, 0.95);
+  border-top: 3px solid var(--mi-tone);
+  color: var(--text);
+  backdrop-filter: blur(6px);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  pointer-events: auto;
+  transform-origin: 0 50%;
+}
+.module-info[data-tone="limping"] { --mi-tone: var(--orange); --mi-tone-bg: #2E1F0C; }
+.module-info[data-tone="down"] { --mi-tone: var(--red); --mi-tone-bg: #2A0F15; }
+.module-info:focus-visible { outline: none; }
+.mi-head { display: flex; align-items: center; gap: 10px; }
+.mi-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 25px/1.05 var(--pixel); letter-spacing: 0.02em; }
+.mi-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; background: var(--mi-tone-bg); color: var(--mi-tone); font: 600 13px/1.4 var(--body); white-space: nowrap; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.mi-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.module-info[data-tone="limping"] .mi-dot { animation: pulse 1.4s ease-in-out infinite; }
+.mi-close { margin-left: auto; width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border: 0; background: #151E30; color: var(--text); cursor: pointer; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); transition: background 0.12s ease; }
+.mi-close:hover { background: #22304A; }
+.mi-close:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--cyan); }
+.mi-does { font-size: 15px; line-height: 1.42; color: #D6DCE8; }
+.mi-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mi-stat { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 7px; background: #0E1524; border: 1px solid var(--line); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.mi-value { flex: 0 0 auto; font: 400 22px/1 var(--pixel); color: var(--yellow); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mi-label { font-size: 13px; line-height: 1.3; color: var(--muted); }
+.mi-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; font-size: 14px; line-height: 1.38; }
+.mi-facts div { display: contents; }
+.mi-facts dt { color: var(--dim); }
+.mi-facts dd { color: var(--text); }
+.mi-fun { padding: 8px 12px; background: rgba(255, 210, 63, 0.06); border-left: 3px solid var(--yellow); color: #D6DCE8; font-size: 14px; line-height: 1.38; }
+.mi-fun-tag { font: 400 15px var(--pixel); color: var(--yellow); margin-right: 4px; }
+.module-info.mi-in { animation: mi-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) var(--mi-delay) both; }
+.module-info.mi-out { animation: mi-out 0.18s ease-in forwards; pointer-events: none; }
+@keyframes mi-in { from { opacity: 0; transform: translateX(-10px) scale(0.96); } }
+@keyframes mi-out { to { opacity: 0; transform: translateX(-10px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .module-info { --mi-delay: 0s; } }
+/* The focus: a pulsing ring on the module; the other cards dim (their backgrounds stay, so the hull doesn't show through) until hovered. */
+.focus-ring { animation: focus-ring 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+@keyframes focus-ring { 0% { transform: scale(0.6); opacity: 0.95; } 100% { transform: scale(1.7); opacity: 0; } }
+.callout > * { transition: opacity 0.3s ease; }
+.station.focusing .callout:not(.in-focus) { border-color: #1C2740; }
+.station.focusing .callout.broken:not(.in-focus) { border-color: #5A2230; }
+.station.focusing .callout:not(.in-focus) > * { opacity: 0.4; }
+.station.focusing .callout:not(.in-focus):hover, .station.focusing .callout.mi-lit:not(.in-focus) { border-color: #5C7AA8; }
+.station.focusing .callout:not(.in-focus):hover > *, .station.focusing .callout.mi-lit > * { opacity: 1; }
+/* The cards, once they're buttons: calm (no alarm pulse), lit on hover, marked while open. */
+.callout[data-inspect] { animation: none; transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease; }
+.callout[data-inspect]:hover, .callout[data-inspect].mi-lit { background: #15203A; border-color: #5C7AA8; }
+.callout.broken[data-inspect]:hover, .callout.broken[data-inspect].mi-lit { background: #4A1420; border-color: #FF8A8A; }
+.callout[data-inspect][aria-expanded="true"], .callout.broken[data-inspect][aria-expanded="true"] { border-color: var(--cyan); background: #11203A; box-shadow: 0 0 0 3px rgba(111, 211, 255, 0.22); }
+.caption-hint { color: #BFE9FF; font-weight: 600; }
+
 /* ---------- Diffs against the original: Sources and the PR ----------
    The Sources toolbar's "Changes" toggle (every change inline), the tint on
    files that differ from the original, and word-level highlights in the PR

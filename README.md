@@ -38,6 +38,8 @@ Stuck? **Ask the duck** for a hint. Hints go from a nudge to a near-answer, and 
 
 **Close as won't fix** ends a round unresolved: you're ranked **Fired**, the streak resets, and the debrief still shows the Principal fix. After today's result, **Practice run** replays the incident without recording it.
 
+Once today's PR has shipped (Clean, Fixed or Mitigated), click any module on the station, its hull or its card, to focus it. The station turns and zooms so the module sits on the left, the other cards dim, and a short read pops in beside it: what it does, who looks after it, two numbers, a fun fact and how it's doing today. Click another module to turn to it. Escape, ×, or a click anywhere else turns the station back to where you had it; a drag hands it straight back to you. It stays locked after a won't fix.
+
 ## The in-game DevTools
 
 The right side of the incident screen is a DevTools panel with the same tabs as Chrome's:
@@ -74,7 +76,7 @@ npm run build        # production build in dist/
 |---|---|---|
 | Home page | `index.html`, `src/shell/` | Splash, station, alarm; today's review and debrief. |
 | Incident page | `play/<incident>/`, `src/engine/` | Loads the station, the in-game DevTools (`src/engine/devtools/`), the editor and its inline diff (`editor.ts`, `inlineDiff.ts`), the deploy and grading. |
-| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can turn any way (drag it, twist near its edge to roll, or use the arrow keys and Q/E; a double-click or Home sets it straight); the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
+| Shared UI | `src/ui/` | Theme; the space backdrop (`space.ts`, with spinning planets drawn by a worker in `planets.ts` and `sky.worker.ts`); the 3D station, which you can turn any way (drag it, twist near its edge to roll, or use the arrow keys and Q/E; a double-click or Home sets it straight); module focus and info (`moduleInfo.ts`, with its copy in `modules.ts`; each module's camera view is in `station3d.ts`); the duck, which talks, yells and quacks; navbar and menu, review and debrief, sounds, stats. |
 | Station app | `public/station/<incident>/` | Plain, unminified scripts and CSS the player reads and fixes. |
 | Snapshot | `scripts/snapshot.mjs` → `src/puzzles/<incident>/files.json` | Build step that copies the original files: the editor's originals and the grader's baseline. It runs before `dev`, `build`, `typecheck` and the tests, and its output isn't committed. |
 | Ground station | `public/sw.js` | A service worker. It plays Earth's API (so there is no backend) and serves the station's files: your saved edit if there is one, otherwise the original. |
@@ -112,7 +114,7 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
 
 ### Tests
 
-- **Unit** (`tests/unit/`): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats, and every incident's duck hints (the voice, unique lines, Show me targets that exist).
+- **Unit** (`tests/unit/`): function extraction, token sizes, lint, line and word diffs, what a PR ships, the rank matrix (including Fired), shift days and stats, every incident's duck hints (the voice, unique lines, Show me targets that exist), and each module's focus view (whole, nothing in front of it, clear of the read and the cards).
 - **Browser** (`tests/e2e/`, stable over 3 repeats):
   - **Fix paths:** every fix path for #142.
   - **Game flow:** splash to alarm to incident, clicking the module, review and debrief, won't fix and Fired (including old records), an incident in progress, practice runs, the menu and sound setting, and a check that the console stays clean apart from the story and the real clues.
@@ -123,6 +125,12 @@ Mitigated tops out at Junior because the bug is still there. Old won't-fix recor
     - setting it straight;
     - clicks that still go in;
     - reduced motion.
+  - **Module info:**
+    - Locked before the round ends, in a practice run and after a won't fix.
+    - At 1280×800 and 1440×900, every module's card and hull focus it: the module whole on screen, left of the read and under no card, its card on top, the read in view without scrolling, and the right info. A mitigated module shows its status.
+    - Switching modules; closing with Escape, ×, a click anywhere else, a drag or the arrow keys. A click in the read doesn't close it. The menu and See the debrief still work. A double-click closes, then sets the station straight.
+    - Reduced motion cuts straight in and out. With motion, the station turns, the read pops in as it lands, and it holds still while open.
+    - The keyboard works, and focus goes back to the card.
   - **Duck:** talking, the heal quack and the yell. The hints: all five in order, each Show me landing in the right place (even after an edit moves the code), and long hints fitting at 1440×900 and 1280×800.
 - The browser tests build the app in `e2e` mode (which keeps the `window.__oopsie` test hook) and serve it with `vite preview` on port 5299, so they don't depend on a dev server you have open. Set `E2E_PORT` to use another port. Each port gets its own build folder, so several runs can go side by side.
 
