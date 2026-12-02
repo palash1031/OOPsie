@@ -1,5 +1,13 @@
 # OOPsie
 
+**[Play today's incident at oopsie-daily.netlify.app →](https://oopsie-daily.netlify.app/)**
+Free, no sign-up, in a desktop browser.
+
+<p>
+  <img src=".github/media/station-alarm.png" width="49%" alt="The station as the page lands: the alarm is up, Incident #142 reads Messages to Earth are stuck on Sending, and the Comms module glows red.">
+  <img src=".github/media/incident.png" width="49%" alt="The incident screen: the broken Comms module on the left, the in-game DevTools Console on the right with the failed uplink requests, and the duck's first tip.">
+</p>
+
 A daily debugging game. Something on Station Localhost breaks every day. You
 investigate with DevTools (built into the game, or your browser's own), fix the
 station's code or data, open a PR, and get ranked from Intern to Principal on
@@ -13,7 +21,9 @@ the PR review, the debrief, and your duty record.
 
 ## Play it
 
-You need [Node.js](https://nodejs.org) 20.19+ or 22.12+ and a desktop browser. The game is built and tested in Chrome.
+Play it in a desktop browser at **[oopsie-daily.netlify.app](https://oopsie-daily.netlify.app/)**. The game is built and tested in Chrome.
+
+To run it yourself, you need [Node.js](https://nodejs.org) 20.19+ or 22.12+.
 
 ```bash
 npm install
